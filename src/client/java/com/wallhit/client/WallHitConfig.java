@@ -15,8 +15,8 @@ import net.minecraft.world.entity.player.Player;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 
 public class WallHitConfig {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -40,7 +40,40 @@ public class WallHitConfig {
 	public boolean autoSprintEnabled = false;
 	public boolean noHurtCamEnabled = false;
 
-	public Map<Integer, String> savedInventory = new HashMap<>();
+	public List<SavedInventory> sortInventories = new ArrayList<>();
+	public int selectedSortIndex = 0;
+
+	public List<SavedInventory> pasteInventories = new ArrayList<>();
+	public int selectedPasteIndex = 0;
+	public boolean pasteAllowSurvival = false;
+
+	public static class SavedSlot {
+		public int slot;
+		public String itemId;
+		public int count;
+
+		public SavedSlot() {
+		}
+
+		public SavedSlot(int slot, String itemId, int count) {
+			this.slot = slot;
+			this.itemId = itemId;
+			this.count = count;
+		}
+	}
+
+	public static class SavedInventory {
+		public String name;
+		public List<SavedSlot> slots = new ArrayList<>();
+
+		public SavedInventory() {
+		}
+
+		public SavedInventory(String name, List<SavedSlot> slots) {
+			this.name = name;
+			this.slots = slots;
+		}
+	}
 
 	public static WallHitConfig get() {
 		if (instance == null) {
@@ -55,8 +88,11 @@ public class WallHitConfig {
 				String json = Files.readString(CONFIG_PATH);
 				WallHitConfig loaded = GSON.fromJson(json, WallHitConfig.class);
 				if (loaded != null) {
-					if (loaded.savedInventory == null) {
-						loaded.savedInventory = new HashMap<>();
+					if (loaded.sortInventories == null) {
+						loaded.sortInventories = new ArrayList<>();
+					}
+					if (loaded.pasteInventories == null) {
+						loaded.pasteInventories = new ArrayList<>();
 					}
 					return loaded;
 				}

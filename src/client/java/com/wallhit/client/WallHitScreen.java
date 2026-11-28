@@ -5,6 +5,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -12,15 +13,17 @@ import java.util.Locale;
 import java.util.function.BooleanSupplier;
 
 public class WallHitScreen extends Screen {
-	private static final int WIN_W = 420;
-	private static final int WIN_H = 266;
+	private static final int WIN_W = 432;
+	private static final int WIN_H = 312;
 	private static final int TITLE_BAR_H = 34;
 	private static final int RADIUS = 16;
 
 	private enum SettingsTab {
 		NONE,
 		WALL_HIT,
-		WALL_SEE
+		WALL_SEE,
+		INV_SORT,
+		INV_PASTE
 	}
 
 	private int winX;
@@ -28,6 +31,7 @@ public class WallHitScreen extends Screen {
 	private SettingsTab activeSettings = SettingsTab.NONE;
 	private String searchQuery = "";
 	private EditBox searchBox;
+	private int kitScrollOffset = 0;
 
 	private final List<FeatureCard> featureCards = new ArrayList<>();
 	private final List<OptionItem> currentOptions = new ArrayList<>();
@@ -53,6 +57,7 @@ public class WallHitScreen extends Screen {
 		this.searchBox.setValue(this.searchQuery);
 		this.searchBox.setResponder(text -> {
 			this.searchQuery = text;
+			this.kitScrollOffset = 0;
 			rebuildItems();
 		});
 		addRenderableWidget(this.searchBox);
@@ -84,45 +89,50 @@ public class WallHitScreen extends Screen {
 		int contentY = winY + TITLE_BAR_H + 44;
 
 		if (activeSettings == SettingsTab.NONE) {
-			int savedCount = cfg.savedInventory != null ? cfg.savedInventory.size() : 0;
-			String kitSub = savedCount > 0 ? ("Сохранено: " + savedCount + "  •  ЛКМ") : "Нажми + сохранить";
+			String sortSub = cfg.sortInventories.isEmpty()
+					? "ПКМ — добавить (+)"
+					: ("Выбран #" + (Math.min(cfg.selectedSortIndex, cfg.sortInventories.size() - 1) + 1) + "  •  ПКМ");
+			String pasteSub = cfg.pasteInventories.isEmpty()
+					? "ПКМ — добавить (+)"
+					: ("Выбран #" + (Math.min(cfg.selectedPasteIndex, cfg.pasteInventories.size() - 1) + 1) + "  •  ПКМ");
 
 			List<FeatureDef> defs = List.of(
 					new FeatureDef("Удар сквозь стены", "ПКМ — настройки",
 							"wall hit бить сквозь блоки",
 							() -> cfg.wallHitEnabled, () -> { cfg.wallHitEnabled = !cfg.wallHitEnabled; cfg.save(); },
-							null, SettingsTab.WALL_HIT),
+							true, SettingsTab.WALL_HIT),
 					new FeatureDef("Видеть сквозь стены", "ПКМ — сущности",
 							"wall see esp подсветка мобы игроки",
 							() -> cfg.wallSeeEnabled, () -> { cfg.wallSeeEnabled = !cfg.wallSeeEnabled; cfg.save(); },
-							null, SettingsTab.WALL_SEE),
+							true, SettingsTab.WALL_SEE),
 					new FeatureDef("Яркость (Fullbright)", "Светло в пещерах",
 							"fullbright яркость свет ночь пещеры",
 							() -> cfg.fullbrightEnabled, () -> { cfg.fullbrightEnabled = !cfg.fullbrightEnabled; cfg.save(); },
-							null, SettingsTab.NONE),
+							true, SettingsTab.NONE),
 					new FeatureDef("Авто-спринт", "Бег при нажатии W",
 							"auto sprint бег автоспринт",
 							() -> cfg.autoSprintEnabled, () -> { cfg.autoSprintEnabled = !cfg.autoSprintEnabled; cfg.save(); },
-							null, SettingsTab.NONE),
+							true, SettingsTab.NONE),
 					new FeatureDef("Без тряски урона", "Ровный экран",
 							"no hurt cam тряска урон экран",
 							() -> cfg.noHurtCamEnabled, () -> { cfg.noHurtCamEnabled = !cfg.noHurtCamEnabled; cfg.save(); },
-							null, SettingsTab.NONE),
-					new FeatureDef("Сбор инвентаря", kitSub,
-							"сбор инвентаря кит kit inventory сохранить",
-							() -> cfg.savedInventory != null && !cfg.savedInventory.isEmpty(),
-							InventoryKitManager::assembleSavedInventory,
-							() -> {
-								InventoryKitManager.saveCurrentInventory();
-								rebuildItems();
-							},
-							SettingsTab.NONE)
+							true, SettingsTab.NONE),
+					new FeatureDef("Сбор инвентаря", sortSub,
+							"сбор инвентаря разложить сортировка kit",
+							() -> !cfg.sortInventories.isEmpty(),
+							InventoryKitManager::assembleSelectedInventory,
+							false, SettingsTab.INV_SORT),
+					new FeatureDef("Вставка инвентаря", pasteSub,
+							"вставка инвентаря выдать креатив выживание kit",
+							() -> !cfg.pasteInventories.isEmpty(),
+							InventoryKitManager::pasteSelectedInventory,
+							false, SettingsTab.INV_PASTE)
 			);
 
 			int gapX = 10;
-			int gapY = 9;
+			int gapY = 8;
 			int cardW = (contentW - gapX) / 2;
-			int cardH = 46;
+			int cardH = 44;
 
 			int idx = 0;
 			for (FeatureDef def : defs) {
@@ -134,7 +144,7 @@ public class WallHitScreen extends Screen {
 					featureCards.add(new FeatureCard(
 							cx, cy, cardW, cardH,
 							def.title, def.subtitle,
-							def.state, def.onClick, def.onPlusClick, def.settingsTab
+							def.state, def.onClick, def.hasToggle, def.settingsTab
 					));
 					idx++;
 				}
@@ -207,6 +217,24 @@ public class WallHitScreen extends Screen {
 	}
 
 	@Override
+	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+		if (activeSettings == SettingsTab.INV_SORT || activeSettings == SettingsTab.INV_PASTE) {
+			List<WallHitConfig.SavedInventory> list = activeSettings == SettingsTab.INV_SORT
+					? WallHitConfig.get().sortInventories
+					: WallHitConfig.get().pasteInventories;
+			int maxVisible = activeSettings == SettingsTab.INV_PASTE ? 2 : 3;
+			int maxOffset = Math.max(0, list.size() - maxVisible);
+			if (scrollY < 0) {
+				kitScrollOffset = Math.min(maxOffset, kitScrollOffset + 1);
+			} else if (scrollY > 0) {
+				kitScrollOffset = Math.max(0, kitScrollOffset - 1);
+			}
+			return true;
+		}
+		return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+	}
+
+	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		int mx = (int) event.x();
 		int my = (int) event.y();
@@ -228,14 +256,21 @@ public class WallHitScreen extends Screen {
 			int backY = winY + TITLE_BAR_H + 44;
 			if (button == 0 && isInside(mx, my, backX, backY, 68, 20)) {
 				activeSettings = SettingsTab.NONE;
+				kitScrollOffset = 0;
 				rebuildItems();
 				return true;
 			}
 			if (button == 1 && isInside(mx, my, winX, winY, WIN_W, WIN_H)) {
 				activeSettings = SettingsTab.NONE;
+				kitScrollOffset = 0;
 				rebuildItems();
 				return true;
 			}
+
+			if (activeSettings == SettingsTab.INV_SORT || activeSettings == SettingsTab.INV_PASTE) {
+				return handleInventorySettingsClick(mx, my, button, activeSettings == SettingsTab.INV_PASTE);
+			}
+
 			if (button == 0) {
 				for (OptionItem opt : currentOptions) {
 					if (isInside(mx, my, opt.x, opt.y, opt.w, opt.h)) {
@@ -250,18 +285,11 @@ public class WallHitScreen extends Screen {
 		for (FeatureCard card : featureCards) {
 			if (isInside(mx, my, card.x, card.y, card.w, card.h)) {
 				if (button == 0) {
-					if (card.onPlusClick != null) {
-						int plusX = card.x + card.w - 30;
-						int plusY = card.y + (card.h - 20) / 2;
-						if (isInside(mx, my, plusX, plusY, 20, 20)) {
-							card.onPlusClick.run();
-							return true;
-						}
-					}
 					card.onClick.run();
 					return true;
 				} else if (button == 1 && card.settingsTab != SettingsTab.NONE) {
 					activeSettings = card.settingsTab;
+					kitScrollOffset = 0;
 					rebuildItems();
 					return true;
 				}
@@ -269,6 +297,80 @@ public class WallHitScreen extends Screen {
 		}
 
 		return super.mouseClicked(event, doubleClick);
+	}
+
+	private boolean handleInventorySettingsClick(int mx, int my, int button, boolean isPaste) {
+		if (button != 0) {
+			return false;
+		}
+		WallHitConfig cfg = WallHitConfig.get();
+		int contentX = winX + 18;
+		int contentW = WIN_W - 36;
+		int topRowY = winY + TITLE_BAR_H + 44;
+
+		// "+ Добавить" button on the right of the top bar
+		int plusW = 92;
+		int plusX = contentX + contentW - plusW;
+		if (isInside(mx, my, plusX, topRowY, plusW, 20)) {
+			if (isPaste) {
+				InventoryKitManager.addPasteInventory();
+			} else {
+				InventoryKitManager.addSortInventory();
+			}
+			return true;
+		}
+
+		int listY = topRowY + 28;
+
+		// Survival toggle switch for Paste Inventory
+		if (isPaste) {
+			int toggleH = 30;
+			if (isInside(mx, my, contentX, listY, contentW, toggleH)) {
+				cfg.pasteAllowSurvival = !cfg.pasteAllowSurvival;
+				cfg.save();
+				return true;
+			}
+			listY += toggleH + 8;
+		}
+
+		List<WallHitConfig.SavedInventory> list = isPaste ? cfg.pasteInventories : cfg.sortInventories;
+		int maxVisible = isPaste ? 2 : 3;
+		int rowH = 44;
+		int gap = 7;
+
+		int drawn = 0;
+		for (int i = kitScrollOffset; i < list.size() && drawn < maxVisible; i++) {
+			WallHitConfig.SavedInventory preset = list.get(i);
+			if (!matchesSearch(preset.name)) {
+				continue;
+			}
+			int ry = listY + drawn * (rowH + gap);
+			int delX = contentX + contentW - 26;
+			int delY = ry + (rowH - 18) / 2;
+
+			if (isInside(mx, my, delX, delY, 18, 18)) {
+				list.remove(i);
+				if (isPaste) {
+					cfg.selectedPasteIndex = Math.max(0, Math.min(cfg.selectedPasteIndex, list.size() - 1));
+				} else {
+					cfg.selectedSortIndex = Math.max(0, Math.min(cfg.selectedSortIndex, list.size() - 1));
+				}
+				cfg.save();
+				return true;
+			}
+
+			if (isInside(mx, my, contentX, ry, contentW, rowH)) {
+				if (isPaste) {
+					cfg.selectedPasteIndex = i;
+				} else {
+					cfg.selectedSortIndex = i;
+				}
+				cfg.save();
+				return true;
+			}
+			drawn++;
+		}
+		return false;
 	}
 
 	@Override
@@ -289,6 +391,8 @@ public class WallHitScreen extends Screen {
 			case NONE -> "WALL HIT";
 			case WALL_HIT -> "WALL HIT  /  Удар сквозь стены";
 			case WALL_SEE -> "WALL HIT  /  Видеть сквозь стены";
+			case INV_SORT -> "WALL HIT  /  Сбор инвентаря";
+			case INV_PASTE -> "WALL HIT  /  Вставка инвентаря";
 		};
 		g.drawString(this.font, title, winX + 18, winY + 13, 0xFFE8F0F8, false);
 
@@ -306,12 +410,14 @@ public class WallHitScreen extends Screen {
 
 		if (activeSettings == SettingsTab.NONE) {
 			renderMainView(g, scale, mouseX, mouseY);
+		} else if (activeSettings == SettingsTab.INV_SORT || activeSettings == SettingsTab.INV_PASTE) {
+			renderInventorySettingsView(g, scale, mouseX, mouseY, activeSettings == SettingsTab.INV_PASTE);
 		} else {
 			renderSettingsView(g, scale, mouseX, mouseY);
 		}
 
 		String hint = activeSettings == SettingsTab.NONE
-				? "ЛКМ — вкл/выкл  •  ПКМ — настройки  •  ESC — закрыть"
+				? "ЛКМ — действие / вкл  •  ПКМ — настройки  •  ESC — закрыть"
 				: "ПКМ или «Назад» — вернуться  •  ESC — закрыть";
 		int hintW = this.font.width(hint);
 		g.drawString(this.font, hint, winX + (WIN_W - hintW) / 2, winY + WIN_H - 16, 0x88CFE0F0, false);
@@ -323,7 +429,7 @@ public class WallHitScreen extends Screen {
 		if (featureCards.isEmpty()) {
 			String empty = "Ничего не найдено";
 			int w = this.font.width(empty);
-			g.drawString(this.font, empty, winX + (WIN_W - w) / 2, winY + TITLE_BAR_H + 90, 0x88A8B8C8, false);
+			g.drawString(this.font, empty, winX + (WIN_W - w) / 2, winY + TITLE_BAR_H + 100, 0x88A8B8C8, false);
 			return;
 		}
 
@@ -341,19 +447,110 @@ public class WallHitScreen extends Screen {
 			fillSmoothRoundedRect(g, scale, card.x, card.y, card.w, card.h, 12, bg);
 			drawSmoothRoundedBorder(g, scale, card.x, card.y, card.w, card.h, 12, border);
 
-			g.drawString(this.font, card.title, card.x + 11, card.y + 11, 0xFFF4F8FC, false);
-			g.drawString(this.font, card.subtitle, card.x + 11, card.y + 25, 0xFFA2B2C2, false);
+			g.drawString(this.font, card.title, card.x + 11, card.y + 10, 0xFFF4F8FC, false);
+			g.drawString(this.font, card.subtitle, card.x + 11, card.y + 24, 0xFFA2B2C2, false);
 
-			if (card.onPlusClick != null) {
-				int plusX = card.x + card.w - 30;
-				int plusY = card.y + (card.h - 20) / 2;
-				boolean plusHover = isInside(mouseX, mouseY, plusX, plusY, 20, 20);
-				fillSmoothRoundedRect(g, scale, plusX, plusY, 20, 20, 10, plusHover ? 0x55E0F2FF : 0x2CFFFFFF);
-				drawSmoothRoundedBorder(g, scale, plusX, plusY, 20, 20, 10, plusHover ? 0xCCFFFFFF : 0x66FFFFFF);
-				g.drawString(this.font, "+", plusX + 7, plusY + 6, 0xFFFFFFFF, false);
-			} else {
+			if (card.hasToggle) {
 				drawGlassToggle(g, scale, card.x + card.w - 42, card.y + (card.h - 18) / 2, 32, 18, on, hovered);
 			}
+		}
+	}
+
+	private void renderInventorySettingsView(GuiGraphics g, float scale, int mouseX, int mouseY, boolean isPaste) {
+		WallHitConfig cfg = WallHitConfig.get();
+		int contentX = winX + 18;
+		int contentW = WIN_W - 36;
+		int topRowY = winY + TITLE_BAR_H + 44;
+
+		// Back button
+		boolean backHover = isInside(mouseX, mouseY, contentX, topRowY, 68, 20);
+		fillSmoothRoundedRect(g, scale, contentX, topRowY, 68, 20, 10, backHover ? 0x38FFFFFF : 0x20FFFFFF);
+		drawSmoothRoundedBorder(g, scale, contentX, topRowY, 68, 20, 10, backHover ? 0x8EFFFFFF : 0x48FFFFFF);
+		g.drawString(this.font, "← Назад", contentX + 11, topRowY + 6, 0xFFEAF2FA, false);
+
+		// "+ Добавить" glass button
+		int plusW = 92;
+		int plusX = contentX + contentW - plusW;
+		boolean plusHover = isInside(mouseX, mouseY, plusX, topRowY, plusW, 20);
+		fillSmoothRoundedRect(g, scale, plusX, topRowY, plusW, 20, 10, plusHover ? 0x48D8ECFA : 0x2EC4DCEB);
+		drawSmoothRoundedBorder(g, scale, plusX, topRowY, plusW, 20, 10, plusHover ? 0xB8FFFFFF : 0x70E0F2FF);
+		g.drawString(this.font, "+ Добавить", plusX + 16, topRowY + 6, 0xFFFFFFFF, false);
+
+		int listY = topRowY + 28;
+
+		// Toggle for Survival mode in Paste Inventory
+		if (isPaste) {
+			int toggleH = 30;
+			boolean th = isInside(mouseX, mouseY, contentX, listY, contentW, toggleH);
+			boolean on = cfg.pasteAllowSurvival;
+			fillSmoothRoundedRect(g, scale, contentX, listY, contentW, toggleH, 10,
+					on ? (th ? 0x38D8ECFA : 0x2AC4DCEB) : (th ? 0x26FFFFFF : 0x16FFFFFF));
+			drawSmoothRoundedBorder(g, scale, contentX, listY, contentW, toggleH, 10,
+					on ? 0x78E0F2FF : 0x3CFFFFFF);
+			g.drawString(this.font, "Разрешить в выживании", contentX + 12, listY + 11, 0xFFF4F8FC, false);
+			drawGlassToggle(g, scale, contentX + contentW - 44, listY + 6, 34, 18, on, th);
+			listY += toggleH + 8;
+		}
+
+		List<WallHitConfig.SavedInventory> list = isPaste ? cfg.pasteInventories : cfg.sortInventories;
+		int selectedIdx = isPaste ? cfg.selectedPasteIndex : cfg.selectedSortIndex;
+
+		if (list.isEmpty()) {
+			String msg = "Нажмите «+ Добавить», чтобы сохранить текущий инвентарь";
+			int mw = this.font.width(msg);
+			g.drawString(this.font, msg, winX + (WIN_W - mw) / 2, listY + 46, 0x99B8C8D8, false);
+			return;
+		}
+
+		int maxVisible = isPaste ? 2 : 3;
+		int rowH = 44;
+		int gap = 7;
+
+		int drawn = 0;
+		for (int i = kitScrollOffset; i < list.size() && drawn < maxVisible; i++) {
+			WallHitConfig.SavedInventory preset = list.get(i);
+			if (!matchesSearch(preset.name)) {
+				continue;
+			}
+			int ry = listY + drawn * (rowH + gap);
+			boolean selected = (i == selectedIdx);
+			boolean hovered = isInside(mouseX, mouseY, contentX, ry, contentW, rowH);
+
+			int bg = selected
+					? (hovered ? 0x3CD8ECFA : 0x2EC4DCEB)
+					: (hovered ? 0x26FFFFFF : 0x16FFFFFF);
+			int border = selected
+					? 0xA8E8F6FF
+					: (hovered ? 0x60FFFFFF : 0x34FFFFFF);
+
+			fillSmoothRoundedRect(g, scale, contentX, ry, contentW, rowH, 11, bg);
+			drawSmoothRoundedBorder(g, scale, contentX, ry, contentW, rowH, 11, border);
+
+			// Preset title + count
+			String label = preset.name + " (" + preset.slots.size() + ")";
+			g.drawString(this.font, label, contentX + 11, ry + 7, 0xFFFFFFFF, false);
+
+			// Render actual Minecraft item icons preview!
+			List<ItemStack> previews = InventoryKitManager.getPreviewStacks(preset, 16);
+			int itemX = contentX + 11;
+			int itemY = ry + 21;
+			for (int p = 0; p < previews.size(); p++) {
+				int ix = itemX + p * 18;
+				if (ix + 16 > contentX + contentW - 34) {
+					break;
+				}
+				g.renderItem(previews.get(p), ix, itemY);
+			}
+
+			// Delete "×" glass button
+			int delX = contentX + contentW - 26;
+			int delY = ry + (rowH - 18) / 2;
+			boolean delHover = isInside(mouseX, mouseY, delX, delY, 18, 18);
+			fillSmoothRoundedRect(g, scale, delX, delY, 18, 18, 9, delHover ? 0x55FF6B6B : 0x22FFFFFF);
+			drawSmoothRoundedBorder(g, scale, delX, delY, 18, 18, 9, delHover ? 0xAAFF9999 : 0x44FFFFFF);
+			g.drawString(this.font, "×", delX + 6, delY + 5, 0xFFFFFFFF, false);
+
+			drawn++;
 		}
 	}
 
@@ -525,14 +722,14 @@ public class WallHitScreen extends Screen {
 
 	private record FeatureDef(
 			String title, String subtitle, String keywords,
-			BooleanSupplier state, Runnable onClick, Runnable onPlusClick, SettingsTab settingsTab
+			BooleanSupplier state, Runnable onClick, boolean hasToggle, SettingsTab settingsTab
 	) {
 	}
 
 	private record FeatureCard(
 			int x, int y, int w, int h,
 			String title, String subtitle,
-			BooleanSupplier state, Runnable onClick, Runnable onPlusClick,
+			BooleanSupplier state, Runnable onClick, boolean hasToggle,
 			SettingsTab settingsTab
 	) {
 	}
