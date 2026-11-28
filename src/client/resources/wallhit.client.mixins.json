@@ -5,7 +5,8 @@
 	"client": [
 		"GameRendererMixin",
 		"LivingEntityMixin",
-		"MinecraftMixin"
+		"MinecraftMixin",
+		"MultiPlayerGameModeMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

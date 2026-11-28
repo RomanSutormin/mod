@@ -14,7 +14,7 @@ import java.util.function.BooleanSupplier;
 
 public class WallHitScreen extends Screen {
 	private static final int WIN_W = 432;
-	private static final int WIN_H = 312;
+	private static final int WIN_H = 356;
 	private static final int TITLE_BAR_H = 34;
 	private static final int RADIUS = 16;
 
@@ -131,7 +131,27 @@ public class WallHitScreen extends Screen {
 								MacroRunner.reset();
 								cfg.save();
 							},
-							true, SettingsTab.MACRO)
+							true, SettingsTab.MACRO),
+					new FeatureDef("reach deafalt", "Удар до 16 блоков",
+							"reach deafalt default дальность 16 блоков",
+							() -> cfg.reachDefaultEnabled, () -> {
+								cfg.reachDefaultEnabled = !cfg.reachDefaultEnabled;
+								if (cfg.reachDefaultEnabled) {
+									cfg.reachAdvancedEnabled = false;
+								}
+								cfg.save();
+							},
+							true, SettingsTab.NONE),
+					new FeatureDef("reach advanched", "ТП → удар → возврат (32 бл.)",
+							"reach advanched advanced телепорт удар далеко 32",
+							() -> cfg.reachAdvancedEnabled, () -> {
+								cfg.reachAdvancedEnabled = !cfg.reachAdvancedEnabled;
+								if (cfg.reachAdvancedEnabled) {
+									cfg.reachDefaultEnabled = false;
+								}
+								cfg.save();
+							},
+							true, SettingsTab.NONE)
 			);
 
 			int gapX = 10;
