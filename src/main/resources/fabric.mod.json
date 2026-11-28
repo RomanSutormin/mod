@@ -1,0 +1,32 @@
+{
+	"schemaVersion": 1,
+	"id": "wallhit",
+	"version": "${version}",
+	"name": "Wall Hit",
+	"description": "Allows hitting entities through walls without commands.",
+	"authors": [
+		"RomanSutormin"
+	],
+	"license": "CC0-1.0",
+	"environment": "client",
+	"entrypoints": {
+		"main": [
+			"com.wallhit.WallHitMod"
+		],
+		"client": [
+			"com.wallhit.client.WallHitClientMod"
+		]
+	},
+	"mixins": [
+		{
+			"config": "wallhit.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.16.0",
+		"minecraft": "~1.21.11",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}
