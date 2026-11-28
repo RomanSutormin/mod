@@ -26,7 +26,8 @@ public class GameRendererMixin {
 
 	@Inject(method = "pick(F)V", at = @At("RETURN"))
 	private void wallhit$pickThroughWalls(float partialTick, CallbackInfo ci) {
-		if (!WallHitConfig.get().wallHitEnabled) {
+		WallHitConfig cfg = WallHitConfig.get();
+		if (!cfg.wallHitEnabled) {
 			return;
 		}
 
@@ -37,6 +38,10 @@ public class GameRendererMixin {
 		Entity camera = this.minecraft.getCameraEntity();
 		LocalPlayer player = this.minecraft.player;
 		if (camera == null || player == null) {
+			return;
+		}
+
+		if (cfg.sneakToMine && player.isShiftKeyDown()) {
 			return;
 		}
 
@@ -62,7 +67,8 @@ public class GameRendererMixin {
 				eyePos,
 				endPos,
 				searchBox,
-				EntitySelector.CAN_BE_PICKED,
+				entity -> EntitySelector.CAN_BE_PICKED.test(entity)
+						&& (!cfg.hitOnlySelected || cfg.matchesEntityFilter(entity)),
 				maxDistSqr
 		);
 

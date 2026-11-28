@@ -23,6 +23,9 @@ public class WallHitConfig {
 	private static WallHitConfig instance;
 
 	public boolean wallHitEnabled = true;
+	public boolean sneakToMine = false;
+	public boolean hitOnlySelected = false;
+
 	public boolean wallSeeEnabled = false;
 
 	public boolean seePlayers = true;
@@ -65,10 +68,7 @@ public class WallHitConfig {
 		}
 	}
 
-	public boolean shouldHighlight(Entity entity, LocalPlayer self) {
-		if (!wallSeeEnabled || entity == null || entity == self) {
-			return false;
-		}
+	public boolean matchesEntityFilter(Entity entity) {
 		if (entity instanceof Player) {
 			return seePlayers;
 		}
@@ -91,5 +91,12 @@ public class WallHitConfig {
 			return seeItems;
 		}
 		return seeOther;
+	}
+
+	public boolean shouldHighlight(Entity entity, LocalPlayer self) {
+		if (!wallSeeEnabled || entity == null || entity == self) {
+			return false;
+		}
+		return matchesEntityFilter(entity);
 	}
 }
