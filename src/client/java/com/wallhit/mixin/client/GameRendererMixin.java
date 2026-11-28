@@ -1,53 +1,56 @@
 package com.wallhit.mixin.client;
 
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(GameRenderer.class)
 public class GameRendererMixin {
 
-	@Inject(
-			method = "pick(Lnet/minecraft/world/entity/Entity;DDF)Lnet/minecraft/world/phys/HitResult;",
-			at = @At("RETURN"),
-			cancellable = true
-	)
-	private void wallhit$pickThroughWalls(
-			Entity camera,
-			double blockInteractionRange,
-			double entityInteractionRange,
-			float partialTick,
-			CallbackInfoReturnable<HitResult> cir
-	) {
-		HitResult original = cir.getReturnValue();
-		if (original instanceof EntityHitResult) {
+	@Shadow
+	@Final
+	private Minecraft minecraft;
+
+	@Inject(method = "pick(F)V", at = @At("RETURN"))
+	private void wallhit$pickThroughWalls(float partialTick, CallbackInfo ci) {
+		if (this.minecraft.hitResult instanceof EntityHitResult) {
 			return;
 		}
 
-		if (entityInteractionRange <= 0.0) {
+		Entity camera = this.minecraft.getCameraEntity();
+		LocalPlayer player = this.minecraft.player;
+		if (camera == null || player == null) {
+			return;
+		}
+
+		double entityRange = player.entityInteractionRange();
+		if (entityRange <= 0.0) {
 			return;
 		}
 
 		Vec3 eyePos = camera.getEyePosition(partialTick);
 		Vec3 viewVector = camera.getViewVector(partialTick);
 		Vec3 endPos = eyePos.add(
-				viewVector.x * entityInteractionRange,
-				viewVector.y * entityInteractionRange,
-				viewVector.z * entityInteractionRange
+				viewVector.x * entityRange,
+				viewVector.y * entityRange,
+				viewVector.z * entityRange
 		);
 		AABB searchBox = camera.getBoundingBox()
-				.expandTowards(viewVector.scale(entityInteractionRange))
+				.expandTowards(viewVector.scale(entityRange))
 				.inflate(1.0, 1.0, 1.0);
-		double maxDistSqr = entityInteractionRange * entityInteractionRange;
+		double maxDistSqr = entityRange * entityRange;
 
 		EntityHitResult entityHit = ProjectileUtil.getEntityHitResult(
 				camera,
@@ -59,7 +62,8 @@ public class GameRendererMixin {
 		);
 
 		if (entityHit != null) {
-			cir.setReturnValue(entityHit);
+			this.minecraft.hitResult = entityHit;
+			this.minecraft.crosshairPickEntity = entityHit.getEntity();
 		}
 	}
 }
