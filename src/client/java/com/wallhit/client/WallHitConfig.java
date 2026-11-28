@@ -6,12 +6,10 @@ import com.wallhit.WallHitMod;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.ambient.AmbientCreature;
-import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.entity.animal.WaterAnimal;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Enemy;
-import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
 
 import java.io.IOException;
@@ -74,13 +72,19 @@ public class WallHitConfig {
 		if (entity instanceof Player) {
 			return seePlayers;
 		}
-		if (entity instanceof Enemy) {
+		if (entity instanceof Enemy || entity.getType().getCategory() == MobCategory.MONSTER) {
 			return seeHostile;
 		}
-		if (entity instanceof AbstractVillager) {
+		if (entity.getType() == EntityType.VILLAGER || entity.getType() == EntityType.WANDERING_TRADER) {
 			return seeVillagers;
 		}
-		if (entity instanceof Animal || entity instanceof AmbientCreature || entity instanceof WaterAnimal) {
+		MobCategory category = entity.getType().getCategory();
+		if (category == MobCategory.CREATURE
+				|| category == MobCategory.AMBIENT
+				|| category == MobCategory.AXOLOTLS
+				|| category == MobCategory.WATER_CREATURE
+				|| category == MobCategory.UNDERGROUND_WATER_CREATURE
+				|| category == MobCategory.WATER_AMBIENT) {
 			return seePassive;
 		}
 		if (entity instanceof ItemEntity) {
