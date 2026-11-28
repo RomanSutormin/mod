@@ -1,17 +1,19 @@
 package com.wallhit.client;
 
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.BooleanSupplier;
 
 public class WallHitScreen extends Screen {
 	private static final int WIN_W = 360;
-	private static final int WIN_H = 236;
+	private static final int WIN_H = 256;
 	private static final int TITLE_BAR_H = 34;
 	private static final int RADIUS = 16;
 
@@ -24,6 +26,8 @@ public class WallHitScreen extends Screen {
 	private int winX;
 	private int winY;
 	private SettingsTab activeSettings = SettingsTab.NONE;
+	private String searchQuery = "";
+	private EditBox searchBox;
 
 	private final List<FeatureCard> featureCards = new ArrayList<>();
 	private final List<OptionItem> currentOptions = new ArrayList<>();
@@ -37,7 +41,36 @@ public class WallHitScreen extends Screen {
 		super.init();
 		this.winX = (this.width - WIN_W) / 2;
 		this.winY = (this.height - WIN_H) / 2;
+
+		int searchX = winX + 26;
+		int searchY = winY + TITLE_BAR_H + 17;
+		int searchW = WIN_W - 52;
+
+		this.searchBox = new EditBox(this.font, searchX, searchY, searchW, 14, Component.literal("Поиск"));
+		this.searchBox.setBordered(false);
+		this.searchBox.setMaxLength(40);
+		this.searchBox.setTextColor(0xFFF0F6FC);
+		this.searchBox.setValue(this.searchQuery);
+		this.searchBox.setResponder(text -> {
+			this.searchQuery = text;
+			rebuildItems();
+		});
+		addRenderableWidget(this.searchBox);
+
 		rebuildItems();
+	}
+
+	private boolean matchesSearch(String... texts) {
+		if (searchQuery == null || searchQuery.isBlank()) {
+			return true;
+		}
+		String q = searchQuery.trim().toLowerCase(Locale.ROOT);
+		for (String t : texts) {
+			if (t != null && t.toLowerCase(Locale.ROOT).contains(q)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private void rebuildItems() {
@@ -48,74 +81,97 @@ public class WallHitScreen extends Screen {
 
 		int contentX = winX + 18;
 		int contentW = WIN_W - 36;
-		int contentY = winY + TITLE_BAR_H + 16;
+		int contentY = winY + TITLE_BAR_H + 44;
 
 		if (activeSettings == SettingsTab.NONE) {
-			featureCards.add(new FeatureCard(
-					contentX, contentY, contentW, 56,
-					"Удар сквозь стены",
-					"ЛКМ — вкл/выкл  •  ПКМ — настройки",
-					() -> cfg.wallHitEnabled,
-					() -> {
-						cfg.wallHitEnabled = !cfg.wallHitEnabled;
-						cfg.save();
-					},
-					SettingsTab.WALL_HIT
-			));
+			int y = contentY;
+			if (matchesSearch("Удар сквозь стены", "wall hit", "бить сквозь блоки")) {
+				featureCards.add(new FeatureCard(
+						contentX, y, contentW, 56,
+						"Удар сквозь стены",
+						"ЛКМ — вкл/выкл  •  ПКМ — настройки",
+						() -> cfg.wallHitEnabled,
+						() -> {
+							cfg.wallHitEnabled = !cfg.wallHitEnabled;
+							cfg.save();
+						},
+						SettingsTab.WALL_HIT
+				));
+				y += 66;
+			}
 
-			featureCards.add(new FeatureCard(
-					contentX, contentY + 68, contentW, 56,
-					"Видеть сущностей сквозь стены",
-					"ЛКМ — вкл/выкл  •  ПКМ — выбрать сущностей",
-					() -> cfg.wallSeeEnabled,
-					() -> {
-						cfg.wallSeeEnabled = !cfg.wallSeeEnabled;
-						cfg.save();
-					},
-					SettingsTab.WALL_SEE
-			));
+			if (matchesSearch("Видеть сущностей сквозь стены", "wall see", "подсветка", "esp", "мобы", "игроки")) {
+				featureCards.add(new FeatureCard(
+						contentX, y, contentW, 56,
+						"Видеть сущностей сквозь стены",
+						"ЛКМ — вкл/выкл  •  ПКМ — выбрать сущностей",
+						() -> cfg.wallSeeEnabled,
+						() -> {
+							cfg.wallSeeEnabled = !cfg.wallSeeEnabled;
+							cfg.save();
+						},
+						SettingsTab.WALL_SEE
+				));
+			}
 		} else if (activeSettings == SettingsTab.WALL_HIT) {
-			int optY = contentY + 26;
-			currentOptions.add(new OptionItem(
-					contentX, optY, contentW, 38,
-					"Ломать блоки на Shift",
-					"При приседании удар сквозь стены отключён",
-					() -> cfg.sneakToMine,
-					() -> {
-						cfg.sneakToMine = !cfg.sneakToMine;
-						cfg.save();
-					}
-			));
-			currentOptions.add(new OptionItem(
-					contentX, optY + 46, contentW, 38,
-					"Бить только выбранных сущностей",
-					"Использовать фильтр из «Видеть сквозь стены»",
-					() -> cfg.hitOnlySelected,
-					() -> {
-						cfg.hitOnlySelected = !cfg.hitOnlySelected;
-						cfg.save();
-					}
-			));
+			int y = contentY + 26;
+			if (matchesSearch("Ломать блоки на Shift", "приседание", "shift")) {
+				currentOptions.add(new OptionItem(
+						contentX, y, contentW, 38,
+						"Ломать блоки на Shift",
+						"При приседании удар сквозь стены отключён",
+						() -> cfg.sneakToMine,
+						() -> {
+							cfg.sneakToMine = !cfg.sneakToMine;
+							cfg.save();
+						}
+				));
+				y += 46;
+			}
+			if (matchesSearch("Бить только выбранных сущностей", "фильтр")) {
+				currentOptions.add(new OptionItem(
+						contentX, y, contentW, 38,
+						"Бить только выбранных сущностей",
+						"Использовать фильтр из «Видеть сквозь стены»",
+						() -> cfg.hitOnlySelected,
+						() -> {
+							cfg.hitOnlySelected = !cfg.hitOnlySelected;
+							cfg.save();
+						}
+				));
+			}
 		} else if (activeSettings == SettingsTab.WALL_SEE) {
 			int optY = contentY + 26;
 			int gap = 10;
 			int chipW = (contentW - gap) / 2;
 			int chipH = 30;
 
-			currentOptions.add(new OptionItem(contentX, optY, chipW, chipH, "Игроки", null,
-					() -> cfg.seePlayers, () -> { cfg.seePlayers = !cfg.seePlayers; cfg.save(); }));
-			currentOptions.add(new OptionItem(contentX + chipW + gap, optY, chipW, chipH, "Враждебные мобы", null,
-					() -> cfg.seeHostile, () -> { cfg.seeHostile = !cfg.seeHostile; cfg.save(); }));
+			List<OptionItem> allChips = List.of(
+					new OptionItem(0, 0, chipW, chipH, "Игроки", null,
+							() -> cfg.seePlayers, () -> { cfg.seePlayers = !cfg.seePlayers; cfg.save(); }),
+					new OptionItem(0, 0, chipW, chipH, "Враждебные мобы", null,
+							() -> cfg.seeHostile, () -> { cfg.seeHostile = !cfg.seeHostile; cfg.save(); }),
+					new OptionItem(0, 0, chipW, chipH, "Мирные мобы", null,
+							() -> cfg.seePassive, () -> { cfg.seePassive = !cfg.seePassive; cfg.save(); }),
+					new OptionItem(0, 0, chipW, chipH, "Жители", null,
+							() -> cfg.seeVillagers, () -> { cfg.seeVillagers = !cfg.seeVillagers; cfg.save(); }),
+					new OptionItem(0, 0, chipW, chipH, "Предметы", null,
+							() -> cfg.seeItems, () -> { cfg.seeItems = !cfg.seeItems; cfg.save(); }),
+					new OptionItem(0, 0, chipW, chipH, "Остальные", null,
+							() -> cfg.seeOther, () -> { cfg.seeOther = !cfg.seeOther; cfg.save(); })
+			);
 
-			currentOptions.add(new OptionItem(contentX, optY + chipH + 8, chipW, chipH, "Мирные мобы", null,
-					() -> cfg.seePassive, () -> { cfg.seePassive = !cfg.seePassive; cfg.save(); }));
-			currentOptions.add(new OptionItem(contentX + chipW + gap, optY + chipH + 8, chipW, chipH, "Жители", null,
-					() -> cfg.seeVillagers, () -> { cfg.seeVillagers = !cfg.seeVillagers; cfg.save(); }));
-
-			currentOptions.add(new OptionItem(contentX, optY + (chipH + 8) * 2, chipW, chipH, "Предметы", null,
-					() -> cfg.seeItems, () -> { cfg.seeItems = !cfg.seeItems; cfg.save(); }));
-			currentOptions.add(new OptionItem(contentX + chipW + gap, optY + (chipH + 8) * 2, chipW, chipH, "Остальные", null,
-					() -> cfg.seeOther, () -> { cfg.seeOther = !cfg.seeOther; cfg.save(); }));
+			int idx = 0;
+			for (OptionItem chip : allChips) {
+				if (matchesSearch(chip.title)) {
+					int col = idx % 2;
+					int row = idx / 2;
+					int cx = contentX + col * (chipW + gap);
+					int cy = optY + row * (chipH + 8);
+					currentOptions.add(new OptionItem(cx, cy, chipW, chipH, chip.title, null, chip.state, chip.onToggle));
+					idx++;
+				}
+			}
 		}
 	}
 
@@ -130,16 +186,22 @@ public class WallHitScreen extends Screen {
 		int my = (int) event.y();
 		int button = event.button();
 
-		int closeX = winX + WIN_W - 26;
-		int closeY = winY + 11;
-		if (button == 0 && isInside(mx, my, closeX, closeY, 12, 12)) {
-			this.onClose();
-			return true;
+		// Search bar area
+		int sbX = winX + 18;
+		int sbY = winY + TITLE_BAR_H + 10;
+		int sbW = WIN_W - 36;
+		int sbH = 24;
+		if (button == 0 && isInside(mx, my, sbX, sbY, sbW, sbH)) {
+			this.setFocused(this.searchBox);
+			return super.mouseClicked(event, doubleClick);
+		} else {
+			this.searchBox.setFocused(false);
 		}
 
+		// Back pill button in settings view
 		if (activeSettings != SettingsTab.NONE) {
 			int backX = winX + 18;
-			int backY = winY + TITLE_BAR_H + 12;
+			int backY = winY + TITLE_BAR_H + 44;
 			if (button == 0 && isInside(mx, my, backX, backY, 68, 20)) {
 				activeSettings = SettingsTab.NONE;
 				rebuildItems();
@@ -161,6 +223,7 @@ public class WallHitScreen extends Screen {
 			return super.mouseClicked(event, doubleClick);
 		}
 
+		// Main view: LMB toggles feature, RMB opens settings
 		for (FeatureCard card : featureCards) {
 			if (isInside(mx, my, card.x, card.y, card.w, card.h)) {
 				if (button == 0) {
@@ -184,25 +247,21 @@ public class WallHitScreen extends Screen {
 		// Soft dark backdrop
 		g.fill(0, 0, this.width, this.height, 0x55080A0E);
 
-		// Multi-layer smooth soft shadow at native screen resolution
-		fillSmoothRoundedRect(g, scale, winX - 7, winY - 3, WIN_W + 14, WIN_H + 14, RADIUS + 6, 0x16000000);
-		fillSmoothRoundedRect(g, scale, winX - 4, winY - 2, WIN_W + 8, WIN_H + 8, RADIUS + 3, 0x20000000);
-		fillSmoothRoundedRect(g, scale, winX - 2, winY - 1, WIN_W + 4, WIN_H + 4, RADIUS + 1, 0x2A000000);
+		// Fast smooth soft shadow
+		fillSmoothRoundedRect(g, scale, winX - 4, winY - 2, WIN_W + 8, WIN_H + 8, RADIUS + 3, 0x22000000);
 
-		// Main smoked liquid-glass window body (native-pixel anti-aliased)
+		// Main smoked liquid-glass window body
 		fillSmoothRoundedRect(g, scale, winX, winY, WIN_W, WIN_H, RADIUS, 0x7A161A20);
 
-		// Smooth cool silver-ice glow in bottom-right
-		fillSmoothRoundedRect(g, scale, winX + WIN_W / 2 - 10, winY + WIN_H / 2 - 10, WIN_W / 2 + 6, WIN_H / 2 + 6, RADIUS - 2, 0x18C8DCE8);
-		fillSmoothRoundedRect(g, scale, winX + WIN_W - 110, winY + WIN_H - 90, 106, 86, RADIUS - 2, 0x16D8ECF8);
+		// Subtle cool silver-ice glow in bottom-right
+		fillSmoothRoundedRect(g, scale, winX + WIN_W / 2 - 10, winY + WIN_H / 2 - 10, WIN_W / 2 + 6, WIN_H / 2 + 6, RADIUS - 2, 0x16C8DCE8);
 
-		// Top glass titlebar tint & hairline divider
+		// Top glass titlebar tint & divider
 		fillSmoothRoundedRect(g, scale, winX + 1, winY + 1, WIN_W - 2, TITLE_BAR_H, RADIUS - 1, 0x18FFFFFF);
 		g.fill(winX + 1, winY + TITLE_BAR_H, winX + WIN_W - 1, winY + TITLE_BAR_H + 1, 0x38FFFFFF);
 
-		// Crisp anti-aliased outer & inner glass specular rims
-		drawSmoothRoundedBorder(g, scale, winX, winY, WIN_W, WIN_H, RADIUS, 1.0f, 0x66FFFFFF);
-		drawSmoothRoundedBorder(g, scale, winX + 1, winY + 1, WIN_W - 2, WIN_H - 2, RADIUS - 1, 1.0f, 0x20FFFFFF);
+		// Crisp smooth glass border
+		drawSmoothRoundedBorder(g, scale, winX, winY, WIN_W, WIN_H, RADIUS, 0x62FFFFFF);
 
 		// Titlebar text
 		String title = switch (activeSettings) {
@@ -212,22 +271,17 @@ public class WallHitScreen extends Screen {
 		};
 		g.drawString(this.font, title, winX + 18, winY + 13, 0xFFE8F0F8, false);
 
-		// Three ultra-smooth circular frosted glass window dots
-		int dotY = winY + 11;
-		for (int i = 0; i < 3; i++) {
-			int dotX = winX + WIN_W - 58 + i * 16;
-			boolean isClose = (i == 2);
-			boolean hovered = isClose && isInside(mouseX, mouseY, dotX, dotY, 12, 12);
-			fillSmoothRoundedRect(g, scale, dotX, dotY, 12, 12, 6, hovered ? 0x55FFFFFF : 0x26FFFFFF);
-			drawSmoothRoundedBorder(g, scale, dotX, dotY, 12, 12, 6, 1.0f, hovered ? 0xB8FFFFFF : 0x4EFFFFFF);
-		}
+		// Frosted glass Search bar
+		int sbX = winX + 18;
+		int sbY = winY + TITLE_BAR_H + 10;
+		int sbW = WIN_W - 36;
+		int sbH = 24;
+		boolean sbFocused = this.searchBox != null && this.searchBox.isFocused();
+		fillSmoothRoundedRect(g, scale, sbX, sbY, sbW, sbH, 12, sbFocused ? 0x2CFFFFFF : 0x1AFFFFFF);
+		drawSmoothRoundedBorder(g, scale, sbX, sbY, sbW, sbH, 12, sbFocused ? 0x88E0F2FF : 0x3EFFFFFF);
 
-		// Decorative signal bars in bottom-left
-		int barBaseX = winX + 18;
-		int barBaseY = winY + WIN_H - 12;
-		for (int i = 0; i < 4; i++) {
-			int bh = 4 + i * 2;
-			fillSmoothRoundedRect(g, scale, barBaseX + i * 5, barBaseY - bh, 3, bh, 1.5f, 0x55DCEAF6);
+		if (this.searchQuery.isEmpty() && !sbFocused) {
+			g.drawString(this.font, "Поиск...", sbX + 10, sbY + 8, 0x88B8C8D8, false);
 		}
 
 		if (activeSettings == SettingsTab.NONE) {
@@ -238,15 +292,22 @@ public class WallHitScreen extends Screen {
 
 		// Footer hint
 		String hint = activeSettings == SettingsTab.NONE
-				? "ПКМ по функции — настройки  •  Right Shift — закрыть"
+				? "ПКМ по функции — настройки  •  ESC — закрыть"
 				: "ПКМ или «Назад» — вернуться  •  ESC — закрыть";
 		int hintW = this.font.width(hint);
-		g.drawString(this.font, hint, winX + WIN_W - 18 - hintW, winY + WIN_H - 17, 0x88CFE0F0, false);
+		g.drawString(this.font, hint, winX + (WIN_W - hintW) / 2, winY + WIN_H - 16, 0x88CFE0F0, false);
 
 		super.render(g, mouseX, mouseY, partialTick);
 	}
 
 	private void renderMainView(GuiGraphics g, float scale, int mouseX, int mouseY) {
+		if (featureCards.isEmpty()) {
+			String empty = "Ничего не найдено";
+			int w = this.font.width(empty);
+			g.drawString(this.font, empty, winX + (WIN_W - w) / 2, winY + TITLE_BAR_H + 80, 0x88A8B8C8, false);
+			return;
+		}
+
 		for (FeatureCard card : featureCards) {
 			boolean hovered = isInside(mouseX, mouseY, card.x, card.y, card.w, card.h);
 			boolean on = card.state.getAsBoolean();
@@ -255,12 +316,11 @@ public class WallHitScreen extends Screen {
 					? (hovered ? 0x36D8ECFA : 0x28C4DCEB)
 					: (hovered ? 0x26FFFFFF : 0x16FFFFFF);
 			int border = on
-					? (hovered ? 0xA0FFFFFF : 0x72E0F2FF)
-					: (hovered ? 0x64FFFFFF : 0x38FFFFFF);
+					? (hovered ? 0x9EFFFFFF : 0x70E0F2FF)
+					: (hovered ? 0x62FFFFFF : 0x38FFFFFF);
 
 			fillSmoothRoundedRect(g, scale, card.x, card.y, card.w, card.h, 13, bg);
-			fillSmoothRoundedRect(g, scale, card.x + 2, card.y + 1, card.w - 4, 14, 10, 0x10FFFFFF);
-			drawSmoothRoundedBorder(g, scale, card.x, card.y, card.w, card.h, 13, 1.0f, border);
+			drawSmoothRoundedBorder(g, scale, card.x, card.y, card.w, card.h, 13, border);
 
 			g.drawString(this.font, card.title, card.x + 14, card.y + 14, 0xFFF4F8FC, false);
 			g.drawString(this.font, card.subtitle, card.x + 14, card.y + 30, 0xFFA2B2C2, false);
@@ -271,16 +331,23 @@ public class WallHitScreen extends Screen {
 
 	private void renderSettingsView(GuiGraphics g, float scale, int mouseX, int mouseY) {
 		int backX = winX + 18;
-		int backY = winY + TITLE_BAR_H + 12;
+		int backY = winY + TITLE_BAR_H + 44;
 		boolean backHover = isInside(mouseX, mouseY, backX, backY, 68, 20);
 		fillSmoothRoundedRect(g, scale, backX, backY, 68, 20, 10, backHover ? 0x38FFFFFF : 0x20FFFFFF);
-		drawSmoothRoundedBorder(g, scale, backX, backY, 68, 20, 10, 1.0f, backHover ? 0x90FFFFFF : 0x4AFFFFFF);
+		drawSmoothRoundedBorder(g, scale, backX, backY, 68, 20, 10, backHover ? 0x8EFFFFFF : 0x48FFFFFF);
 		g.drawString(this.font, "← Назад", backX + 11, backY + 6, 0xFFEAF2FA, false);
 
 		String secLabel = activeSettings == SettingsTab.WALL_SEE
 				? "Выберите сущностей для подсветки:"
 				: "Параметры удара сквозь стены:";
 		g.drawString(this.font, secLabel, backX + 78, backY + 6, 0xFFB8C8D8, false);
+
+		if (currentOptions.isEmpty()) {
+			String empty = "Ничего не найдено";
+			int w = this.font.width(empty);
+			g.drawString(this.font, empty, winX + (WIN_W - w) / 2, backY + 54, 0x88A8B8C8, false);
+			return;
+		}
 
 		for (OptionItem opt : currentOptions) {
 			boolean hovered = isInside(mouseX, mouseY, opt.x, opt.y, opt.w, opt.h);
@@ -290,22 +357,20 @@ public class WallHitScreen extends Screen {
 					? (hovered ? 0x3CD8ECFA : 0x2EC4DCEB)
 					: (hovered ? 0x26FFFFFF : 0x15FFFFFF);
 			int border = on
-					? (hovered ? 0xA4FFFFFF : 0x74E0F2FF)
+					? (hovered ? 0xA2FFFFFF : 0x72E0F2FF)
 					: (hovered ? 0x5CFFFFFF : 0x36FFFFFF);
 
 			fillSmoothRoundedRect(g, scale, opt.x, opt.y, opt.w, opt.h, 11, bg);
-			drawSmoothRoundedBorder(g, scale, opt.x, opt.y, opt.w, opt.h, 11, 1.0f, border);
+			drawSmoothRoundedBorder(g, scale, opt.x, opt.y, opt.w, opt.h, 11, border);
 
 			if (opt.subtitle != null) {
 				g.drawString(this.font, opt.title, opt.x + 12, opt.y + 8, 0xFFF4F8FC, false);
 				g.drawString(this.font, opt.subtitle, opt.x + 12, opt.y + 21, 0xFF9EB0C0, false);
 				drawGlassToggle(g, scale, opt.x + opt.w - 46, opt.y + (opt.h - 18) / 2, 34, 18, on, hovered);
 			} else {
-				int dotX = opt.x + 10;
-				int dotY = opt.y + (opt.h - 8) / 2;
-				fillSmoothRoundedRect(g, scale, dotX, dotY, 8, 8, 4, on ? 0xDDE8F6FF : 0x33FFFFFF);
-				drawSmoothRoundedBorder(g, scale, dotX, dotY, 8, 8, 4, 1.0f, on ? 0xFFFFFFFF : 0x55FFFFFF);
-				g.drawString(this.font, opt.title, opt.x + 24, opt.y + (opt.h - 8) / 2, on ? 0xFFFFFFFF : 0xFFAAB8C8, false);
+				int tw = this.font.width(opt.title);
+				g.drawString(this.font, opt.title, opt.x + (opt.w - tw) / 2, opt.y + (opt.h - 8) / 2,
+						on ? 0xFFFFFFFF : 0xFFAAB8C8, false);
 			}
 		}
 	}
@@ -316,13 +381,13 @@ public class WallHitScreen extends Screen {
 		int trackBorder = on ? 0x8CE8F6FF : (hovered ? 0x6CFFFFFF : 0x48FFFFFF);
 
 		fillSmoothRoundedRect(g, scale, x, y, w, h, r, trackBg);
-		drawSmoothRoundedBorder(g, scale, x, y, w, h, r, 1.0f, trackBorder);
+		drawSmoothRoundedBorder(g, scale, x, y, w, h, r, trackBorder);
 
 		int orb = h - 4;
 		int orbX = on ? (x + w - orb - 2) : (x + 2);
 		int orbY = y + 2;
 		fillSmoothRoundedRect(g, scale, orbX, orbY, orb, orb, orb / 2.0f, on ? 0xCCEDF7FF : 0x66C8D4E0);
-		drawSmoothRoundedBorder(g, scale, orbX, orbY, orb, orb, orb / 2.0f, 1.0f, on ? 0xFFFFFFFF : 0x8CFFFFFF);
+		drawSmoothRoundedBorder(g, scale, orbX, orbY, orb, orb, orb / 2.0f, on ? 0xFFFFFFFF : 0x8CFFFFFF);
 	}
 
 	private static boolean isInside(int mx, int my, int x, int y, int w, int h) {
@@ -330,8 +395,8 @@ public class WallHitScreen extends Screen {
 	}
 
 	/**
-	 * Renders a razor-sharp, anti-aliased rounded rectangle at native physical screen pixels
-	 * using exact Signed Distance Field (SDF) coverage on all four corners.
+	 * Ultra-fast native-resolution rounded rectangle using horizontal scanlines (O(r) draw calls instead of O(r^2))
+	 * with 1-pixel anti-aliased edge smoothing on both ends of each scanline.
 	 */
 	private static void fillSmoothRoundedRect(GuiGraphics g, float scale, int x, int y, int w, int h, float radius, int color) {
 		int baseAlpha = (color >>> 24) & 0xFF;
@@ -345,44 +410,35 @@ public class WallHitScreen extends Screen {
 		int pw = Math.round(w * scale);
 		int ph = Math.round(h * scale);
 		float pr = Math.min(radius * scale, Math.min(pw / 2.0f, ph / 2.0f));
-		int rCeil = (int) Math.ceil(pr);
+		int rInt = (int) Math.ceil(pr);
 
 		g.pose().pushMatrix();
 		g.pose().scale(1.0f / scale, 1.0f / scale);
 
-		// Center horizontal body (full width)
-		if (ph > rCeil * 2) {
-			g.fill(px, py + rCeil, px + pw, py + ph - rCeil, color);
-		}
-		// Top & bottom center strips between corners
-		if (pw > rCeil * 2) {
-			g.fill(px + rCeil, py, px + pw - rCeil, py + rCeil, color);
-			g.fill(px + rCeil, py + ph - rCeil, px + pw - rCeil, py + ph, color);
+		if (ph > rInt * 2) {
+			g.fill(px, py + rInt, px + pw, py + ph - rInt, color);
 		}
 
-		// Anti-aliased 4 corners (1x1 native physical pixels with SDF alpha)
-		for (int iy = 0; iy < rCeil; iy++) {
-			double dy = pr - (iy + 0.5);
-			for (int ix = 0; ix < rCeil; ix++) {
-				double dx = pr - (ix + 0.5);
-				double dist = Math.hypot(dx, dy);
-				double cov = clamp01(pr - dist + 0.5);
-				if (cov <= 0.0) {
-					continue;
-				}
-				int a = (int) Math.round(baseAlpha * cov);
-				if (a <= 0) {
-					continue;
-				}
-				int c = (a << 24) | rgb;
-				// Top-left
-				g.fill(px + ix, py + iy, px + ix + 1, py + iy + 1, c);
-				// Top-right
-				g.fill(px + pw - 1 - ix, py + iy, px + pw - ix, py + iy + 1, c);
-				// Bottom-left
-				g.fill(px + ix, py + ph - 1 - iy, px + ix + 1, py + ph - iy, c);
-				// Bottom-right
-				g.fill(px + pw - 1 - ix, py + ph - 1 - iy, px + pw - ix, py + ph - iy, c);
+		for (int i = 0; i < rInt; i++) {
+			double dy = pr - (i + 0.5);
+			double exactInset = pr - Math.sqrt(Math.max(0.0, pr * pr - dy * dy));
+			int inset = (int) Math.floor(exactInset);
+			double frac = 1.0 - (exactInset - inset);
+
+			int solidStart = px + inset + 1;
+			int solidEnd = px + pw - inset - 1;
+			if (solidEnd > solidStart) {
+				g.fill(solidStart, py + i, solidEnd, py + i + 1, color);
+				g.fill(solidStart, py + ph - 1 - i, solidEnd, py + ph - i, color);
+			}
+
+			int aaAlpha = (int) Math.round(baseAlpha * frac);
+			if (aaAlpha > 0) {
+				int aaColor = (aaAlpha << 24) | rgb;
+				g.fill(px + inset, py + i, px + inset + 1, py + i + 1, aaColor);
+				g.fill(px + pw - 1 - inset, py + i, px + pw - inset, py + i + 1, aaColor);
+				g.fill(px + inset, py + ph - 1 - i, px + inset + 1, py + ph - i, aaColor);
+				g.fill(px + pw - 1 - inset, py + ph - 1 - i, px + pw - inset, py + ph - i, aaColor);
 			}
 		}
 
@@ -390,9 +446,9 @@ public class WallHitScreen extends Screen {
 	}
 
 	/**
-	 * Renders a silky-smooth anti-aliased rounded border at native physical screen pixels.
+	 * Ultra-fast native-resolution anti-aliased rounded border (O(r) draw calls, zero lag).
 	 */
-	private static void drawSmoothRoundedBorder(GuiGraphics g, float scale, int x, int y, int w, int h, float radius, float thicknessPx, int color) {
+	private static void drawSmoothRoundedBorder(GuiGraphics g, float scale, int x, int y, int w, int h, float radius, int color) {
 		int baseAlpha = (color >>> 24) & 0xFF;
 		if (baseAlpha == 0) {
 			return;
@@ -404,52 +460,46 @@ public class WallHitScreen extends Screen {
 		int pw = Math.round(w * scale);
 		int ph = Math.round(h * scale);
 		float pr = Math.min(radius * scale, Math.min(pw / 2.0f, ph / 2.0f));
-		int rCeil = (int) Math.ceil(pr);
-		int t = Math.max(1, Math.round(thicknessPx * Math.max(1.0f, scale * 0.5f)));
+		int rInt = (int) Math.ceil(pr);
 
 		g.pose().pushMatrix();
 		g.pose().scale(1.0f / scale, 1.0f / scale);
 
-		// Straight edges
-		if (pw > rCeil * 2) {
-			g.fill(px + rCeil, py, px + pw - rCeil, py + t, color);
-			g.fill(px + rCeil, py + ph - t, px + pw - rCeil, py + ph, color);
+		if (pw > rInt * 2) {
+			g.fill(px + rInt, py, px + pw - rInt, py + 1, color);
+			g.fill(px + rInt, py + ph - 1, px + pw - rInt, py + ph, color);
 		}
-		if (ph > rCeil * 2) {
-			g.fill(px, py + rCeil, px + t, py + ph - rCeil, color);
-			g.fill(px + pw - t, py + rCeil, px + pw, py + ph - rCeil, color);
+		if (ph > rInt * 2) {
+			g.fill(px, py + rInt, px + 1, py + ph - rInt, color);
+			g.fill(px + pw - 1, py + rInt, px + pw, py + ph - rInt, color);
 		}
 
-		// Anti-aliased corner arcs
-		double ringCenter = pr - t * 0.5;
-		double halfThick = t * 0.5;
-		for (int iy = 0; iy < rCeil; iy++) {
-			double dy = pr - (iy + 0.5);
-			for (int ix = 0; ix < rCeil; ix++) {
-				double dx = pr - (ix + 0.5);
-				double dist = Math.hypot(dx, dy);
-				double edgeDist = Math.abs(dist - ringCenter) - halfThick;
-				double cov = clamp01(0.5 - edgeDist);
-				if (cov <= 0.0) {
-					continue;
-				}
-				int a = (int) Math.round(baseAlpha * cov);
-				if (a <= 0) {
-					continue;
-				}
-				int c = (a << 24) | rgb;
-				g.fill(px + ix, py + iy, px + ix + 1, py + iy + 1, c);
-				g.fill(px + pw - 1 - ix, py + iy, px + pw - ix, py + iy + 1, c);
-				g.fill(px + ix, py + ph - 1 - iy, px + ix + 1, py + ph - iy, c);
-				g.fill(px + pw - 1 - ix, py + ph - 1 - iy, px + pw - ix, py + ph - iy, c);
+		for (int i = 0; i < rInt; i++) {
+			double dy = pr - (i + 0.5);
+			double exactInset = pr - Math.sqrt(Math.max(0.0, pr * pr - dy * dy));
+			int inset = (int) Math.floor(exactInset);
+			double frac = exactInset - inset;
+
+			int a1 = (int) Math.round(baseAlpha * (1.0 - frac));
+			int a2 = (int) Math.round(baseAlpha * frac);
+
+			if (a1 > 0) {
+				int c1 = (a1 << 24) | rgb;
+				g.fill(px + inset, py + i, px + inset + 1, py + i + 1, c1);
+				g.fill(px + pw - 1 - inset, py + i, px + pw - inset, py + i + 1, c1);
+				g.fill(px + inset, py + ph - 1 - i, px + inset + 1, py + ph - i, c1);
+				g.fill(px + pw - 1 - inset, py + ph - 1 - i, px + pw - inset, py + ph - i, c1);
+			}
+			if (a2 > 0) {
+				int c2 = (a2 << 24) | rgb;
+				g.fill(px + inset + 1, py + i, px + inset + 2, py + i + 1, c2);
+				g.fill(px + pw - 2 - inset, py + i, px + pw - 1 - inset, py + i + 1, c2);
+				g.fill(px + inset + 1, py + ph - 1 - i, px + inset + 2, py + ph - i, c2);
+				g.fill(px + pw - 2 - inset, py + ph - 1 - i, px + pw - 1 - inset, py + ph - i, c2);
 			}
 		}
 
 		g.pose().popMatrix();
-	}
-
-	private static double clamp01(double v) {
-		return v < 0.0 ? 0.0 : (v > 1.0 ? 1.0 : v);
 	}
 
 	private record FeatureCard(
