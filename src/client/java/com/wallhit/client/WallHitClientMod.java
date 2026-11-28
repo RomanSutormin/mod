@@ -11,11 +11,6 @@ import org.lwjgl.glfw.GLFW;
 
 public class WallHitClientMod implements ClientModInitializer {
 	private static KeyMapping openMenuKey;
-	private static KeyMapping zoomKey;
-
-	public static boolean isZooming() {
-		return zoomKey != null && zoomKey.isDown();
-	}
 
 	@Override
 	public void onInitializeClient() {
@@ -25,13 +20,6 @@ public class WallHitClientMod implements ClientModInitializer {
 				"key.wallhit.menu",
 				InputConstants.Type.KEYSYM,
 				GLFW.GLFW_KEY_RIGHT_SHIFT,
-				KeyMapping.Category.MISC
-		));
-
-		zoomKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-				"key.wallhit.zoom",
-				InputConstants.Type.KEYSYM,
-				GLFW.GLFW_KEY_C,
 				KeyMapping.Category.MISC
 		));
 

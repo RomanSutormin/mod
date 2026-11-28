@@ -1,9 +1,7 @@
 package com.wallhit.mixin.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.wallhit.client.WallHitClientMod;
 import com.wallhit.client.WallHitConfig;
-import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.GameRenderer;
@@ -19,7 +17,6 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(GameRenderer.class)
 public class GameRendererMixin {
@@ -86,13 +83,6 @@ public class GameRendererMixin {
 	private void wallhit$noHurtCam(PoseStack poseStack, float partialTick, CallbackInfo ci) {
 		if (WallHitConfig.get().noHurtCamEnabled) {
 			ci.cancel();
-		}
-	}
-
-	@Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
-	private void wallhit$zoomFov(Camera camera, float partialTick, boolean useFovSetting, CallbackInfoReturnable<Float> cir) {
-		if (WallHitConfig.get().zoomEnabled && WallHitClientMod.isZooming()) {
-			cir.setReturnValue(cir.getReturnValue() * 0.28f);
 		}
 	}
 }

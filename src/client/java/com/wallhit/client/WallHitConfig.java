@@ -15,6 +15,8 @@ import net.minecraft.world.entity.player.Player;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
 
 public class WallHitConfig {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -34,12 +36,11 @@ public class WallHitConfig {
 	public boolean seeItems = false;
 	public boolean seeOther = false;
 
-	// 5 useful utility features
 	public boolean fullbrightEnabled = false;
 	public boolean autoSprintEnabled = false;
-	public boolean zoomEnabled = true;
 	public boolean noHurtCamEnabled = false;
-	public boolean hudInfoEnabled = false;
+
+	public Map<Integer, String> savedInventory = new HashMap<>();
 
 	public static WallHitConfig get() {
 		if (instance == null) {
@@ -54,6 +55,9 @@ public class WallHitConfig {
 				String json = Files.readString(CONFIG_PATH);
 				WallHitConfig loaded = GSON.fromJson(json, WallHitConfig.class);
 				if (loaded != null) {
+					if (loaded.savedInventory == null) {
+						loaded.savedInventory = new HashMap<>();
+					}
 					return loaded;
 				}
 			} catch (Exception e) {
