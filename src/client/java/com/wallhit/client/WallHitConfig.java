@@ -40,9 +40,6 @@ public class WallHitConfig {
 	public boolean autoSprintEnabled = false;
 	public boolean noHurtCamEnabled = false;
 
-	public boolean reachDefaultEnabled = false;
-	public boolean reachAdvancedEnabled = false;
-
 	public List<SavedInventory> sortInventories = new ArrayList<>();
 	public int selectedSortIndex = 0;
 

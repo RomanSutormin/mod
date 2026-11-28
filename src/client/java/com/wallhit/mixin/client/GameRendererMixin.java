@@ -28,7 +28,7 @@ public class GameRendererMixin {
 	@Inject(method = "pick(F)V", at = @At("RETURN"))
 	private void wallhit$pickThroughWalls(float partialTick, CallbackInfo ci) {
 		WallHitConfig cfg = WallHitConfig.get();
-		if (!cfg.wallHitEnabled && !cfg.reachDefaultEnabled && !cfg.reachAdvancedEnabled) {
+		if (!cfg.wallHitEnabled) {
 			return;
 		}
 
@@ -42,17 +42,11 @@ public class GameRendererMixin {
 			return;
 		}
 
-		if (cfg.wallHitEnabled && cfg.sneakToMine && player.isShiftKeyDown()
-				&& !cfg.reachDefaultEnabled && !cfg.reachAdvancedEnabled) {
+		if (cfg.sneakToMine && player.isShiftKeyDown()) {
 			return;
 		}
 
 		double entityRange = player.entityInteractionRange();
-		if (cfg.reachAdvancedEnabled) {
-			entityRange = Math.max(entityRange, 32.0);
-		} else if (cfg.reachDefaultEnabled) {
-			entityRange = Math.max(entityRange, 16.0);
-		}
 		if (entityRange <= 0.0) {
 			return;
 		}
