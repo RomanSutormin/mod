@@ -744,47 +744,51 @@ public class WallHitScreen extends Screen {
 		return mx >= x && mx <= x + w && my >= y && my <= y + h;
 	}
 
+	private static final java.util.Map<Integer, int[]> ARC_CACHE = new java.util.HashMap<>();
+
+	private static int[] getArcInsets(int rInt) {
+		return ARC_CACHE.computeIfAbsent(rInt, r -> {
+			int[] insets = new int[r];
+			for (int i = 0; i < r; i++) {
+				double dy = r - (i + 0.5);
+				insets[i] = (int) Math.round(r - Math.sqrt(Math.max(0.0, r * r - dy * dy)));
+			}
+			return insets;
+		});
+	}
+
 	private static void fillSmoothRoundedRect(GuiGraphics g, float scale, int x, int y, int w, int h, float radius, int color) {
-		int baseAlpha = (color >>> 24) & 0xFF;
-		if (baseAlpha == 0) {
+		if ((color >>> 24) == 0) {
 			return;
 		}
-		int rgb = color & 0x00FFFFFF;
-
-		int px = Math.round(x * scale);
-		int py = Math.round(y * scale);
-		int pw = Math.round(w * scale);
-		int ph = Math.round(h * scale);
-		float pr = Math.min(radius * scale, Math.min(pw / 2.0f, ph / 2.0f));
-		int rInt = (int) Math.ceil(pr);
+		float s = Math.min(scale, 2.0f);
+		int px = Math.round(x * s);
+		int py = Math.round(y * s);
+		int pw = Math.round(w * s);
+		int ph = Math.round(h * s);
+		int rInt = Math.min(Math.round(radius * s), Math.min(pw / 2, ph / 2));
 
 		g.pose().pushMatrix();
-		g.pose().scale(1.0f / scale, 1.0f / scale);
+		g.pose().scale(1.0f / s, 1.0f / s);
+
+		if (rInt <= 0) {
+			g.fill(px, py, px + pw, py + ph, color);
+			g.pose().popMatrix();
+			return;
+		}
 
 		if (ph > rInt * 2) {
 			g.fill(px, py + rInt, px + pw, py + ph - rInt, color);
 		}
 
+		int[] insets = getArcInsets(rInt);
 		for (int i = 0; i < rInt; i++) {
-			double dy = pr - (i + 0.5);
-			double exactInset = pr - Math.sqrt(Math.max(0.0, pr * pr - dy * dy));
-			int inset = (int) Math.floor(exactInset);
-			double frac = 1.0 - (exactInset - inset);
-
-			int solidStart = px + inset + 1;
-			int solidEnd = px + pw - inset - 1;
-			if (solidEnd > solidStart) {
-				g.fill(solidStart, py + i, solidEnd, py + i + 1, color);
-				g.fill(solidStart, py + ph - 1 - i, solidEnd, py + ph - i, color);
-			}
-
-			int aaAlpha = (int) Math.round(baseAlpha * frac);
-			if (aaAlpha > 0) {
-				int aaColor = (aaAlpha << 24) | rgb;
-				g.fill(px + inset, py + i, px + inset + 1, py + i + 1, aaColor);
-				g.fill(px + pw - 1 - inset, py + i, px + pw - inset, py + i + 1, aaColor);
-				g.fill(px + inset, py + ph - 1 - i, px + inset + 1, py + ph - i, aaColor);
-				g.fill(px + pw - 1 - inset, py + ph - 1 - i, px + pw - inset, py + ph - i, aaColor);
+			int inset = insets[i];
+			int x1 = px + inset;
+			int x2 = px + pw - inset;
+			if (x2 > x1) {
+				g.fill(x1, py + i, x2, py + i + 1, color);
+				g.fill(x1, py + ph - 1 - i, x2, py + ph - i, color);
 			}
 		}
 
@@ -792,21 +796,18 @@ public class WallHitScreen extends Screen {
 	}
 
 	private static void drawSmoothRoundedBorder(GuiGraphics g, float scale, int x, int y, int w, int h, float radius, int color) {
-		int baseAlpha = (color >>> 24) & 0xFF;
-		if (baseAlpha == 0) {
+		if ((color >>> 24) == 0) {
 			return;
 		}
-		int rgb = color & 0x00FFFFFF;
-
-		int px = Math.round(x * scale);
-		int py = Math.round(y * scale);
-		int pw = Math.round(w * scale);
-		int ph = Math.round(h * scale);
-		float pr = Math.min(radius * scale, Math.min(pw / 2.0f, ph / 2.0f));
-		int rInt = (int) Math.ceil(pr);
+		float s = Math.min(scale, 2.0f);
+		int px = Math.round(x * s);
+		int py = Math.round(y * s);
+		int pw = Math.round(w * s);
+		int ph = Math.round(h * s);
+		int rInt = Math.min(Math.round(radius * s), Math.min(pw / 2, ph / 2));
 
 		g.pose().pushMatrix();
-		g.pose().scale(1.0f / scale, 1.0f / scale);
+		g.pose().scale(1.0f / s, 1.0f / s);
 
 		if (pw > rInt * 2) {
 			g.fill(px + rInt, py, px + pw - rInt, py + 1, color);
@@ -817,28 +818,16 @@ public class WallHitScreen extends Screen {
 			g.fill(px + pw - 1, py + rInt, px + pw, py + ph - rInt, color);
 		}
 
-		for (int i = 0; i < rInt; i++) {
-			double dy = pr - (i + 0.5);
-			double exactInset = pr - Math.sqrt(Math.max(0.0, pr * pr - dy * dy));
-			int inset = (int) Math.floor(exactInset);
-			double frac = exactInset - inset;
-
-			int a1 = (int) Math.round(baseAlpha * (1.0 - frac));
-			int a2 = (int) Math.round(baseAlpha * frac);
-
-			if (a1 > 0) {
-				int c1 = (a1 << 24) | rgb;
-				g.fill(px + inset, py + i, px + inset + 1, py + i + 1, c1);
-				g.fill(px + pw - 1 - inset, py + i, px + pw - inset, py + i + 1, c1);
-				g.fill(px + inset, py + ph - 1 - i, px + inset + 1, py + ph - i, c1);
-				g.fill(px + pw - 1 - inset, py + ph - 1 - i, px + pw - inset, py + ph - i, c1);
-			}
-			if (a2 > 0) {
-				int c2 = (a2 << 24) | rgb;
-				g.fill(px + inset + 1, py + i, px + inset + 2, py + i + 1, c2);
-				g.fill(px + pw - 2 - inset, py + i, px + pw - 1 - inset, py + i + 1, c2);
-				g.fill(px + inset + 1, py + ph - 1 - i, px + inset + 2, py + ph - i, c2);
-				g.fill(px + pw - 2 - inset, py + ph - 1 - i, px + pw - 1 - inset, py + ph - i, c2);
+		if (rInt > 0) {
+			int[] insets = getArcInsets(rInt);
+			for (int i = 0; i < rInt; i++) {
+				int inset = insets[i];
+				int nextInset = (i + 1 < rInt) ? insets[i + 1] : 0;
+				int span = Math.max(1, inset - nextInset);
+				g.fill(px + inset, py + i, px + inset + span, py + i + 1, color);
+				g.fill(px + pw - inset - span, py + i, px + pw - inset, py + i + 1, color);
+				g.fill(px + inset, py + ph - 1 - i, px + inset + span, py + ph - i, color);
+				g.fill(px + pw - inset - span, py + ph - 1 - i, px + pw - inset, py + ph - i, color);
 			}
 		}
 
