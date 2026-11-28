@@ -1,11 +1,37 @@
 package com.wallhit.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.wallhit.WallHitMod;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.minecraft.client.KeyMapping;
+import org.lwjgl.glfw.GLFW;
 
 public class WallHitClientMod implements ClientModInitializer {
+	private static KeyMapping openMenuKey;
+
 	@Override
 	public void onInitializeClient() {
-		WallHitMod.LOGGER.info("Wall Hit client initialized: you can now hit entities through walls.");
+		WallHitConfig.get();
+
+		openMenuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+				"key.wallhit.menu",
+				InputConstants.Type.KEYSYM,
+				GLFW.GLFW_KEY_RIGHT_SHIFT,
+				KeyMapping.Category.MISC
+		));
+
+		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			while (openMenuKey.consumeClick()) {
+				if (client.screen instanceof WallHitScreen) {
+					client.setScreen(null);
+				} else if (client.screen == null) {
+					client.setScreen(new WallHitScreen());
+				}
+			}
+		});
+
+		WallHitMod.LOGGER.info("Wall Hit client initialized: press Right Shift to open the menu.");
 	}
 }

@@ -1,5 +1,6 @@
 package com.wallhit.mixin.client;
 
+import com.wallhit.client.WallHitConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.GameRenderer;
@@ -25,6 +26,10 @@ public class GameRendererMixin {
 
 	@Inject(method = "pick(F)V", at = @At("RETURN"))
 	private void wallhit$pickThroughWalls(float partialTick, CallbackInfo ci) {
+		if (!WallHitConfig.get().wallHitEnabled) {
+			return;
+		}
+
 		if (this.minecraft.hitResult instanceof EntityHitResult) {
 			return;
 		}
