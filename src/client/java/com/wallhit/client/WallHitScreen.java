@@ -12,8 +12,8 @@ import java.util.Locale;
 import java.util.function.BooleanSupplier;
 
 public class WallHitScreen extends Screen {
-	private static final int WIN_W = 360;
-	private static final int WIN_H = 256;
+	private static final int WIN_W = 420;
+	private static final int WIN_H = 304;
 	private static final int TITLE_BAR_H = 34;
 	private static final int RADIUS = 16;
 
@@ -84,34 +84,56 @@ public class WallHitScreen extends Screen {
 		int contentY = winY + TITLE_BAR_H + 44;
 
 		if (activeSettings == SettingsTab.NONE) {
-			int y = contentY;
-			if (matchesSearch("Удар сквозь стены", "wall hit", "бить сквозь блоки")) {
-				featureCards.add(new FeatureCard(
-						contentX, y, contentW, 56,
-						"Удар сквозь стены",
-						"ЛКМ — вкл/выкл  •  ПКМ — настройки",
-						() -> cfg.wallHitEnabled,
-						() -> {
-							cfg.wallHitEnabled = !cfg.wallHitEnabled;
-							cfg.save();
-						},
-						SettingsTab.WALL_HIT
-				));
-				y += 66;
-			}
+			List<FeatureDef> defs = List.of(
+					new FeatureDef("Удар сквозь стены", "ПКМ — настройки",
+							"wall hit бить сквозь блоки",
+							() -> cfg.wallHitEnabled, () -> { cfg.wallHitEnabled = !cfg.wallHitEnabled; cfg.save(); },
+							SettingsTab.WALL_HIT),
+					new FeatureDef("Видеть сквозь стены", "ПКМ — сущности",
+							"wall see esp подсветка мобы игроки",
+							() -> cfg.wallSeeEnabled, () -> { cfg.wallSeeEnabled = !cfg.wallSeeEnabled; cfg.save(); },
+							SettingsTab.WALL_SEE),
+					new FeatureDef("Яркость (Fullbright)", "Светло в пещерах",
+							"fullbright яркость свет ночь пещеры",
+							() -> cfg.fullbrightEnabled, () -> { cfg.fullbrightEnabled = !cfg.fullbrightEnabled; cfg.save(); },
+							SettingsTab.NONE),
+					new FeatureDef("Авто-спринт", "Бег при нажатии W",
+							"auto sprint бег автоспринт",
+							() -> cfg.autoSprintEnabled, () -> { cfg.autoSprintEnabled = !cfg.autoSprintEnabled; cfg.save(); },
+							SettingsTab.NONE),
+					new FeatureDef("Зум камеры (C)", "Приближение на C",
+							"zoom зум приближение камера",
+							() -> cfg.zoomEnabled, () -> { cfg.zoomEnabled = !cfg.zoomEnabled; cfg.save(); },
+							SettingsTab.NONE),
+					new FeatureDef("Без тряски урона", "Ровный экран",
+							"no hurt cam тряска урон экран",
+							() -> cfg.noHurtCamEnabled, () -> { cfg.noHurtCamEnabled = !cfg.noHurtCamEnabled; cfg.save(); },
+							SettingsTab.NONE),
+					new FeatureDef("Координаты и FPS", "HUD в углу экрана",
+							"hud fps xyz координаты",
+							() -> cfg.hudInfoEnabled, () -> { cfg.hudInfoEnabled = !cfg.hudInfoEnabled; cfg.save(); },
+							SettingsTab.NONE)
+			);
 
-			if (matchesSearch("Видеть сущностей сквозь стены", "wall see", "подсветка", "esp", "мобы", "игроки")) {
-				featureCards.add(new FeatureCard(
-						contentX, y, contentW, 56,
-						"Видеть сущностей сквозь стены",
-						"ЛКМ — вкл/выкл  •  ПКМ — выбрать сущностей",
-						() -> cfg.wallSeeEnabled,
-						() -> {
-							cfg.wallSeeEnabled = !cfg.wallSeeEnabled;
-							cfg.save();
-						},
-						SettingsTab.WALL_SEE
-				));
+			int gapX = 10;
+			int gapY = 9;
+			int cardW = (contentW - gapX) / 2;
+			int cardH = 44;
+
+			int idx = 0;
+			for (FeatureDef def : defs) {
+				if (matchesSearch(def.title, def.subtitle, def.keywords)) {
+					int col = idx % 2;
+					int row = idx / 2;
+					int cx = contentX + col * (cardW + gapX);
+					int cy = contentY + row * (cardH + gapY);
+					featureCards.add(new FeatureCard(
+							cx, cy, cardW, cardH,
+							def.title, def.subtitle,
+							def.state, def.onToggle, def.settingsTab
+					));
+					idx++;
+				}
 			}
 		} else if (activeSettings == SettingsTab.WALL_HIT) {
 			int y = contentY + 26;
@@ -144,7 +166,7 @@ public class WallHitScreen extends Screen {
 			int optY = contentY + 26;
 			int gap = 10;
 			int chipW = (contentW - gap) / 2;
-			int chipH = 30;
+			int chipH = 32;
 
 			List<OptionItem> allChips = List.of(
 					new OptionItem(0, 0, chipW, chipH, "Игроки", null,
@@ -186,7 +208,6 @@ public class WallHitScreen extends Screen {
 		int my = (int) event.y();
 		int button = event.button();
 
-		// Search bar area
 		int sbX = winX + 18;
 		int sbY = winY + TITLE_BAR_H + 10;
 		int sbW = WIN_W - 36;
@@ -198,7 +219,6 @@ public class WallHitScreen extends Screen {
 			this.searchBox.setFocused(false);
 		}
 
-		// Back pill button in settings view
 		if (activeSettings != SettingsTab.NONE) {
 			int backX = winX + 18;
 			int backY = winY + TITLE_BAR_H + 44;
@@ -223,13 +243,12 @@ public class WallHitScreen extends Screen {
 			return super.mouseClicked(event, doubleClick);
 		}
 
-		// Main view: LMB toggles feature, RMB opens settings
 		for (FeatureCard card : featureCards) {
 			if (isInside(mx, my, card.x, card.y, card.w, card.h)) {
 				if (button == 0) {
 					card.onToggle.run();
 					return true;
-				} else if (button == 1) {
+				} else if (button == 1 && card.settingsTab != SettingsTab.NONE) {
 					activeSettings = card.settingsTab;
 					rebuildItems();
 					return true;
@@ -250,15 +269,12 @@ public class WallHitScreen extends Screen {
 		// Fast smooth soft shadow
 		fillSmoothRoundedRect(g, scale, winX - 4, winY - 2, WIN_W + 8, WIN_H + 8, RADIUS + 3, 0x22000000);
 
-		// Main smoked liquid-glass window body
+		// Clean uniform smoked liquid-glass window body
 		fillSmoothRoundedRect(g, scale, winX, winY, WIN_W, WIN_H, RADIUS, 0x7A161A20);
 
-		// Subtle cool silver-ice glow in bottom-right
-		fillSmoothRoundedRect(g, scale, winX + WIN_W / 2 - 10, winY + WIN_H / 2 - 10, WIN_W / 2 + 6, WIN_H / 2 + 6, RADIUS - 2, 0x16C8DCE8);
-
-		// Top glass titlebar tint & divider
-		fillSmoothRoundedRect(g, scale, winX + 1, winY + 1, WIN_W - 2, TITLE_BAR_H, RADIUS - 1, 0x18FFFFFF);
-		g.fill(winX + 1, winY + TITLE_BAR_H, winX + WIN_W - 1, winY + TITLE_BAR_H + 1, 0x38FFFFFF);
+		// Top glass titlebar tint & hairline divider
+		fillSmoothRoundedRect(g, scale, winX + 1, winY + 1, WIN_W - 2, TITLE_BAR_H, RADIUS - 1, 0x16FFFFFF);
+		g.fill(winX + 1, winY + TITLE_BAR_H, winX + WIN_W - 1, winY + TITLE_BAR_H + 1, 0x36FFFFFF);
 
 		// Crisp smooth glass border
 		drawSmoothRoundedBorder(g, scale, winX, winY, WIN_W, WIN_H, RADIUS, 0x62FFFFFF);
@@ -292,7 +308,7 @@ public class WallHitScreen extends Screen {
 
 		// Footer hint
 		String hint = activeSettings == SettingsTab.NONE
-				? "ПКМ по функции — настройки  •  ESC — закрыть"
+				? "ЛКМ — вкл/выкл  •  ПКМ — настройки  •  ESC — закрыть"
 				: "ПКМ или «Назад» — вернуться  •  ESC — закрыть";
 		int hintW = this.font.width(hint);
 		g.drawString(this.font, hint, winX + (WIN_W - hintW) / 2, winY + WIN_H - 16, 0x88CFE0F0, false);
@@ -304,7 +320,7 @@ public class WallHitScreen extends Screen {
 		if (featureCards.isEmpty()) {
 			String empty = "Ничего не найдено";
 			int w = this.font.width(empty);
-			g.drawString(this.font, empty, winX + (WIN_W - w) / 2, winY + TITLE_BAR_H + 80, 0x88A8B8C8, false);
+			g.drawString(this.font, empty, winX + (WIN_W - w) / 2, winY + TITLE_BAR_H + 100, 0x88A8B8C8, false);
 			return;
 		}
 
@@ -319,13 +335,13 @@ public class WallHitScreen extends Screen {
 					? (hovered ? 0x9EFFFFFF : 0x70E0F2FF)
 					: (hovered ? 0x62FFFFFF : 0x38FFFFFF);
 
-			fillSmoothRoundedRect(g, scale, card.x, card.y, card.w, card.h, 13, bg);
-			drawSmoothRoundedBorder(g, scale, card.x, card.y, card.w, card.h, 13, border);
+			fillSmoothRoundedRect(g, scale, card.x, card.y, card.w, card.h, 12, bg);
+			drawSmoothRoundedBorder(g, scale, card.x, card.y, card.w, card.h, 12, border);
 
-			g.drawString(this.font, card.title, card.x + 14, card.y + 14, 0xFFF4F8FC, false);
-			g.drawString(this.font, card.subtitle, card.x + 14, card.y + 30, 0xFFA2B2C2, false);
+			g.drawString(this.font, card.title, card.x + 11, card.y + 10, 0xFFF4F8FC, false);
+			g.drawString(this.font, card.subtitle, card.x + 11, card.y + 24, 0xFFA2B2C2, false);
 
-			drawGlassToggle(g, scale, card.x + card.w - 56, card.y + (card.h - 22) / 2, 42, 22, on, hovered);
+			drawGlassToggle(g, scale, card.x + card.w - 42, card.y + (card.h - 18) / 2, 32, 18, on, hovered);
 		}
 	}
 
@@ -394,10 +410,6 @@ public class WallHitScreen extends Screen {
 		return mx >= x && mx <= x + w && my >= y && my <= y + h;
 	}
 
-	/**
-	 * Ultra-fast native-resolution rounded rectangle using horizontal scanlines (O(r) draw calls instead of O(r^2))
-	 * with 1-pixel anti-aliased edge smoothing on both ends of each scanline.
-	 */
 	private static void fillSmoothRoundedRect(GuiGraphics g, float scale, int x, int y, int w, int h, float radius, int color) {
 		int baseAlpha = (color >>> 24) & 0xFF;
 		if (baseAlpha == 0) {
@@ -445,9 +457,6 @@ public class WallHitScreen extends Screen {
 		g.pose().popMatrix();
 	}
 
-	/**
-	 * Ultra-fast native-resolution anti-aliased rounded border (O(r) draw calls, zero lag).
-	 */
 	private static void drawSmoothRoundedBorder(GuiGraphics g, float scale, int x, int y, int w, int h, float radius, int color) {
 		int baseAlpha = (color >>> 24) & 0xFF;
 		if (baseAlpha == 0) {
@@ -500,6 +509,12 @@ public class WallHitScreen extends Screen {
 		}
 
 		g.pose().popMatrix();
+	}
+
+	private record FeatureDef(
+			String title, String subtitle, String keywords,
+			BooleanSupplier state, Runnable onToggle, SettingsTab settingsTab
+	) {
 	}
 
 	private record FeatureCard(

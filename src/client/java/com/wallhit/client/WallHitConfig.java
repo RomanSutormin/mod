@@ -27,13 +27,19 @@ public class WallHitConfig {
 	public boolean hitOnlySelected = false;
 
 	public boolean wallSeeEnabled = false;
-
 	public boolean seePlayers = true;
 	public boolean seeHostile = true;
 	public boolean seePassive = false;
 	public boolean seeVillagers = false;
 	public boolean seeItems = false;
 	public boolean seeOther = false;
+
+	// 5 useful utility features
+	public boolean fullbrightEnabled = false;
+	public boolean autoSprintEnabled = false;
+	public boolean zoomEnabled = true;
+	public boolean noHurtCamEnabled = false;
+	public boolean hudInfoEnabled = false;
 
 	public static WallHitConfig get() {
 		if (instance == null) {
