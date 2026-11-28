@@ -42,6 +42,8 @@ public class WallHitClientMod implements ClientModInitializer {
 					&& !player.horizontalCollision) {
 				player.setSprinting(true);
 			}
+
+			MacroRunner.tick(client);
 		});
 
 		WallHitMod.LOGGER.info("Wall Hit client initialized: press Right Shift to open the menu.");

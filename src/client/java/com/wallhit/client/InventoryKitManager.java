@@ -3,10 +3,8 @@ package com.wallhit.client;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.Item;
@@ -84,21 +82,6 @@ public class InventoryKitManager {
 		mc.gui.setOverlayMessage(Component.literal("Сохранён " + name + " (" + slots.size() + " предм.)"), false);
 	}
 
-	public static void addPasteInventory() {
-		Minecraft mc = Minecraft.getInstance();
-		LocalPlayer player = mc.player;
-		if (player == null) {
-			return;
-		}
-		List<WallHitConfig.SavedSlot> slots = captureCurrentSlots(player);
-		WallHitConfig cfg = WallHitConfig.get();
-		String name = "Набор #" + (cfg.pasteInventories.size() + 1);
-		cfg.pasteInventories.add(new WallHitConfig.SavedInventory(name, slots));
-		cfg.selectedPasteIndex = cfg.pasteInventories.size() - 1;
-		cfg.save();
-		mc.gui.setOverlayMessage(Component.literal("Сохранён " + name + " (" + slots.size() + " предм.)"), false);
-	}
-
 	public static void assembleSelectedInventory() {
 		Minecraft mc = Minecraft.getInstance();
 		LocalPlayer player = mc.player;
@@ -156,67 +139,6 @@ public class InventoryKitManager {
 			mc.gui.setOverlayMessage(Component.literal("Инвентарь собран (" + preset.name + ")"), false);
 		} else {
 			mc.gui.setOverlayMessage(Component.literal("Инвентарь уже собран"), false);
-		}
-	}
-
-	public static void pasteSelectedInventory() {
-		Minecraft mc = Minecraft.getInstance();
-		LocalPlayer player = mc.player;
-		MultiPlayerGameMode gameMode = mc.gameMode;
-		if (player == null || gameMode == null) {
-			return;
-		}
-
-		WallHitConfig cfg = WallHitConfig.get();
-		if (cfg.pasteInventories.isEmpty()) {
-			mc.gui.setOverlayMessage(Component.literal("Нет сохранённых наборов (ПКМ → +)"), false);
-			return;
-		}
-
-		boolean isCreative = player.getAbilities().instabuild;
-		if (!isCreative && !cfg.pasteAllowSurvival) {
-			mc.gui.setOverlayMessage(Component.literal("Только в креативе (включите тумблер в ПКМ-настройках)"), false);
-			return;
-		}
-
-		int idx = Math.max(0, Math.min(cfg.selectedPasteIndex, cfg.pasteInventories.size() - 1));
-		WallHitConfig.SavedInventory preset = cfg.pasteInventories.get(idx);
-
-		Map<Integer, ItemStack> desired = new HashMap<>();
-		for (WallHitConfig.SavedSlot s : preset.slots) {
-			if (s.slot >= 0 && s.slot < 36) {
-				Item item = findItemById(s.itemId);
-				if (item != Items.AIR) {
-					desired.put(s.slot, new ItemStack(item, Math.max(1, s.count)));
-				}
-			}
-		}
-
-		if (isCreative) {
-			for (int slot = 0; slot < 36; slot++) {
-				ItemStack stack = desired.getOrDefault(slot, ItemStack.EMPTY);
-				gameMode.handleCreativeModeItemAdd(stack, toMenuSlot(slot));
-			}
-			mc.gui.setOverlayMessage(Component.literal("Инвентарь вставлен (" + preset.name + ")"), false);
-			return;
-		}
-
-		// Survival mode with toggle enabled: works in singleplayer via integrated server
-		IntegratedServer server = mc.getSingleplayerServer();
-		if (server != null) {
-			server.execute(() -> {
-				ServerPlayer serverPlayer = server.getPlayerList().getPlayer(player.getUUID());
-				if (serverPlayer != null) {
-					for (int slot = 0; slot < 36; slot++) {
-						ItemStack stack = desired.getOrDefault(slot, ItemStack.EMPTY).copy();
-						serverPlayer.getInventory().setItem(slot, stack);
-					}
-					serverPlayer.inventoryMenu.broadcastChanges();
-				}
-			});
-			mc.gui.setOverlayMessage(Component.literal("Инвентарь вставлен (" + preset.name + ")"), false);
-		} else {
-			mc.gui.setOverlayMessage(Component.literal("Вставка в выживании работает только в одиночной игре"), false);
 		}
 	}
 

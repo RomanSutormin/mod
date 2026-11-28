@@ -43,9 +43,8 @@ public class WallHitConfig {
 	public List<SavedInventory> sortInventories = new ArrayList<>();
 	public int selectedSortIndex = 0;
 
-	public List<SavedInventory> pasteInventories = new ArrayList<>();
-	public int selectedPasteIndex = 0;
-	public boolean pasteAllowSurvival = false;
+	public boolean macroEnabled = false;
+	public List<MacroStep> macroSteps = new ArrayList<>();
 
 	public static class SavedSlot {
 		public int slot;
@@ -75,6 +74,19 @@ public class WallHitConfig {
 		}
 	}
 
+	public static class MacroStep {
+		public String type;
+		public String value;
+
+		public MacroStep() {
+		}
+
+		public MacroStep(String type, String value) {
+			this.type = type;
+			this.value = value;
+		}
+	}
+
 	public static WallHitConfig get() {
 		if (instance == null) {
 			instance = load();
@@ -91,8 +103,8 @@ public class WallHitConfig {
 					if (loaded.sortInventories == null) {
 						loaded.sortInventories = new ArrayList<>();
 					}
-					if (loaded.pasteInventories == null) {
-						loaded.pasteInventories = new ArrayList<>();
+					if (loaded.macroSteps == null) {
+						loaded.macroSteps = new ArrayList<>();
 					}
 					return loaded;
 				}

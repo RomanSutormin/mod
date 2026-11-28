@@ -23,7 +23,7 @@ public class WallHitScreen extends Screen {
 		WALL_HIT,
 		WALL_SEE,
 		INV_SORT,
-		INV_PASTE
+		MACRO
 	}
 
 	private int winX;
@@ -31,7 +31,7 @@ public class WallHitScreen extends Screen {
 	private SettingsTab activeSettings = SettingsTab.NONE;
 	private String searchQuery = "";
 	private EditBox searchBox;
-	private int kitScrollOffset = 0;
+	private int listScrollOffset = 0;
 
 	private final List<FeatureCard> featureCards = new ArrayList<>();
 	private final List<OptionItem> currentOptions = new ArrayList<>();
@@ -57,8 +57,10 @@ public class WallHitScreen extends Screen {
 		this.searchBox.setValue(this.searchQuery);
 		this.searchBox.setResponder(text -> {
 			this.searchQuery = text;
-			this.kitScrollOffset = 0;
-			rebuildItems();
+			if (activeSettings != SettingsTab.MACRO) {
+				this.listScrollOffset = 0;
+				rebuildItems();
+			}
 		});
 		addRenderableWidget(this.searchBox);
 
@@ -66,7 +68,7 @@ public class WallHitScreen extends Screen {
 	}
 
 	private boolean matchesSearch(String... texts) {
-		if (searchQuery == null || searchQuery.isBlank()) {
+		if (activeSettings == SettingsTab.MACRO || searchQuery == null || searchQuery.isBlank()) {
 			return true;
 		}
 		String q = searchQuery.trim().toLowerCase(Locale.ROOT);
@@ -92,9 +94,9 @@ public class WallHitScreen extends Screen {
 			String sortSub = cfg.sortInventories.isEmpty()
 					? "ПКМ — добавить (+)"
 					: ("Выбран #" + (Math.min(cfg.selectedSortIndex, cfg.sortInventories.size() - 1) + 1) + "  •  ПКМ");
-			String pasteSub = cfg.pasteInventories.isEmpty()
-					? "ПКМ — добавить (+)"
-					: ("Выбран #" + (Math.min(cfg.selectedPasteIndex, cfg.pasteInventories.size() - 1) + 1) + "  •  ПКМ");
+			String macroSub = cfg.macroSteps.isEmpty()
+					? "ПКМ — настроить ходы"
+					: ("Ходов: " + cfg.macroSteps.size() + "  •  ПКМ");
 
 			List<FeatureDef> defs = List.of(
 					new FeatureDef("Удар сквозь стены", "ПКМ — настройки",
@@ -122,11 +124,14 @@ public class WallHitScreen extends Screen {
 							() -> !cfg.sortInventories.isEmpty(),
 							InventoryKitManager::assembleSelectedInventory,
 							false, SettingsTab.INV_SORT),
-					new FeatureDef("Вставка инвентаря", pasteSub,
-							"вставка инвентаря выдать креатив выживание kit",
-							() -> !cfg.pasteInventories.isEmpty(),
-							InventoryKitManager::pasteSelectedInventory,
-							false, SettingsTab.INV_PASTE)
+					new FeatureDef("Макросы", macroSub,
+							"макросы macro ударить использовать задержка рука дистанция",
+							() -> cfg.macroEnabled, () -> {
+								cfg.macroEnabled = !cfg.macroEnabled;
+								MacroRunner.reset();
+								cfg.save();
+							},
+							true, SettingsTab.MACRO)
 			);
 
 			int gapX = 10;
@@ -218,16 +223,21 @@ public class WallHitScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-		if (activeSettings == SettingsTab.INV_SORT || activeSettings == SettingsTab.INV_PASTE) {
-			List<WallHitConfig.SavedInventory> list = activeSettings == SettingsTab.INV_SORT
-					? WallHitConfig.get().sortInventories
-					: WallHitConfig.get().pasteInventories;
-			int maxVisible = activeSettings == SettingsTab.INV_PASTE ? 2 : 3;
-			int maxOffset = Math.max(0, list.size() - maxVisible);
+		if (activeSettings == SettingsTab.INV_SORT) {
+			int maxOffset = Math.max(0, WallHitConfig.get().sortInventories.size() - 3);
 			if (scrollY < 0) {
-				kitScrollOffset = Math.min(maxOffset, kitScrollOffset + 1);
+				listScrollOffset = Math.min(maxOffset, listScrollOffset + 1);
 			} else if (scrollY > 0) {
-				kitScrollOffset = Math.max(0, kitScrollOffset - 1);
+				listScrollOffset = Math.max(0, listScrollOffset - 1);
+			}
+			return true;
+		}
+		if (activeSettings == SettingsTab.MACRO) {
+			int maxOffset = Math.max(0, WallHitConfig.get().macroSteps.size() - 4);
+			if (scrollY < 0) {
+				listScrollOffset = Math.min(maxOffset, listScrollOffset + 1);
+			} else if (scrollY > 0) {
+				listScrollOffset = Math.max(0, listScrollOffset - 1);
 			}
 			return true;
 		}
@@ -256,19 +266,26 @@ public class WallHitScreen extends Screen {
 			int backY = winY + TITLE_BAR_H + 44;
 			if (button == 0 && isInside(mx, my, backX, backY, 68, 20)) {
 				activeSettings = SettingsTab.NONE;
-				kitScrollOffset = 0;
+				listScrollOffset = 0;
+				this.searchQuery = "";
+				this.searchBox.setValue("");
 				rebuildItems();
 				return true;
 			}
 			if (button == 1 && isInside(mx, my, winX, winY, WIN_W, WIN_H)) {
 				activeSettings = SettingsTab.NONE;
-				kitScrollOffset = 0;
+				listScrollOffset = 0;
+				this.searchQuery = "";
+				this.searchBox.setValue("");
 				rebuildItems();
 				return true;
 			}
 
-			if (activeSettings == SettingsTab.INV_SORT || activeSettings == SettingsTab.INV_PASTE) {
-				return handleInventorySettingsClick(mx, my, button, activeSettings == SettingsTab.INV_PASTE);
+			if (activeSettings == SettingsTab.INV_SORT) {
+				return handleInventorySettingsClick(mx, my, button);
+			}
+			if (activeSettings == SettingsTab.MACRO) {
+				return handleMacroSettingsClick(mx, my, button);
 			}
 
 			if (button == 0) {
@@ -289,7 +306,9 @@ public class WallHitScreen extends Screen {
 					return true;
 				} else if (button == 1 && card.settingsTab != SettingsTab.NONE) {
 					activeSettings = card.settingsTab;
-					kitScrollOffset = 0;
+					listScrollOffset = 0;
+					this.searchQuery = "";
+					this.searchBox.setValue("");
 					rebuildItems();
 					return true;
 				}
@@ -299,7 +318,7 @@ public class WallHitScreen extends Screen {
 		return super.mouseClicked(event, doubleClick);
 	}
 
-	private boolean handleInventorySettingsClick(int mx, int my, int button, boolean isPaste) {
+	private boolean handleInventorySettingsClick(int mx, int my, int button) {
 		if (button != 0) {
 			return false;
 		}
@@ -308,38 +327,20 @@ public class WallHitScreen extends Screen {
 		int contentW = WIN_W - 36;
 		int topRowY = winY + TITLE_BAR_H + 44;
 
-		// "+ Добавить" button on the right of the top bar
 		int plusW = 92;
 		int plusX = contentX + contentW - plusW;
 		if (isInside(mx, my, plusX, topRowY, plusW, 20)) {
-			if (isPaste) {
-				InventoryKitManager.addPasteInventory();
-			} else {
-				InventoryKitManager.addSortInventory();
-			}
+			InventoryKitManager.addSortInventory();
 			return true;
 		}
 
 		int listY = topRowY + 28;
-
-		// Survival toggle switch for Paste Inventory
-		if (isPaste) {
-			int toggleH = 30;
-			if (isInside(mx, my, contentX, listY, contentW, toggleH)) {
-				cfg.pasteAllowSurvival = !cfg.pasteAllowSurvival;
-				cfg.save();
-				return true;
-			}
-			listY += toggleH + 8;
-		}
-
-		List<WallHitConfig.SavedInventory> list = isPaste ? cfg.pasteInventories : cfg.sortInventories;
-		int maxVisible = isPaste ? 2 : 3;
+		List<WallHitConfig.SavedInventory> list = cfg.sortInventories;
 		int rowH = 44;
 		int gap = 7;
 
 		int drawn = 0;
-		for (int i = kitScrollOffset; i < list.size() && drawn < maxVisible; i++) {
+		for (int i = listScrollOffset; i < list.size() && drawn < 3; i++) {
 			WallHitConfig.SavedInventory preset = list.get(i);
 			if (!matchesSearch(preset.name)) {
 				continue;
@@ -350,21 +351,88 @@ public class WallHitScreen extends Screen {
 
 			if (isInside(mx, my, delX, delY, 18, 18)) {
 				list.remove(i);
-				if (isPaste) {
-					cfg.selectedPasteIndex = Math.max(0, Math.min(cfg.selectedPasteIndex, list.size() - 1));
-				} else {
-					cfg.selectedSortIndex = Math.max(0, Math.min(cfg.selectedSortIndex, list.size() - 1));
-				}
+				cfg.selectedSortIndex = Math.max(0, Math.min(cfg.selectedSortIndex, list.size() - 1));
 				cfg.save();
 				return true;
 			}
 
 			if (isInside(mx, my, contentX, ry, contentW, rowH)) {
-				if (isPaste) {
-					cfg.selectedPasteIndex = i;
-				} else {
-					cfg.selectedSortIndex = i;
-				}
+				cfg.selectedSortIndex = i;
+				cfg.save();
+				return true;
+			}
+			drawn++;
+		}
+		return false;
+	}
+
+	private boolean handleMacroSettingsClick(int mx, int my, int button) {
+		if (button != 0) {
+			return false;
+		}
+		WallHitConfig cfg = WallHitConfig.get();
+		int contentX = winX + 18;
+		int contentW = WIN_W - 36;
+		int topRowY = winY + TITLE_BAR_H + 44;
+
+		// Clear all button
+		int clearW = 76;
+		int clearX = contentX + contentW - clearW;
+		if (isInside(mx, my, clearX, topRowY, clearW, 20)) {
+			cfg.macroSteps.clear();
+			MacroRunner.reset();
+			listScrollOffset = 0;
+			cfg.save();
+			return true;
+		}
+
+		// 5 Macro step add buttons
+		int btnY = topRowY + 26;
+		int btnH = 22;
+		int gap = 5;
+		String[] types = {
+				MacroRunner.TYPE_ATTACK,
+				MacroRunner.TYPE_USE,
+				MacroRunner.TYPE_DISTANCE,
+				MacroRunner.TYPE_SELECT_ITEM,
+				MacroRunner.TYPE_DELAY
+		};
+		int btnW = (contentW - gap * (types.length - 1)) / types.length;
+		String param = this.searchQuery != null ? this.searchQuery.trim() : "";
+
+		for (int i = 0; i < types.length; i++) {
+			int bx = contentX + i * (btnW + gap);
+			if (isInside(mx, my, bx, btnY, btnW, btnH)) {
+				String type = types[i];
+				String val = switch (type) {
+					case MacroRunner.TYPE_DISTANCE -> param.isEmpty() ? "3.0" : param;
+					case MacroRunner.TYPE_SELECT_ITEM -> param.isEmpty() ? "sword" : param;
+					case MacroRunner.TYPE_DELAY -> param.isEmpty() ? "0.5" : param;
+					default -> "";
+				};
+				cfg.macroSteps.add(new WallHitConfig.MacroStep(type, val));
+				cfg.save();
+				int maxOffset = Math.max(0, cfg.macroSteps.size() - 4);
+				listScrollOffset = maxOffset;
+				return true;
+			}
+		}
+
+		// Step list delete buttons
+		int listY = btnY + btnH + 8;
+		int rowH = 26;
+		int rowGap = 5;
+		List<WallHitConfig.MacroStep> steps = cfg.macroSteps;
+
+		int drawn = 0;
+		for (int i = listScrollOffset; i < steps.size() && drawn < 4; i++) {
+			int ry = listY + drawn * (rowH + rowGap);
+			int delX = contentX + contentW - 24;
+			int delY = ry + (rowH - 16) / 2;
+			if (isInside(mx, my, delX, delY, 16, 16)) {
+				steps.remove(i);
+				MacroRunner.reset();
+				listScrollOffset = Math.max(0, Math.min(listScrollOffset, Math.max(0, steps.size() - 4)));
 				cfg.save();
 				return true;
 			}
@@ -392,7 +460,7 @@ public class WallHitScreen extends Screen {
 			case WALL_HIT -> "WALL HIT  /  Удар сквозь стены";
 			case WALL_SEE -> "WALL HIT  /  Видеть сквозь стены";
 			case INV_SORT -> "WALL HIT  /  Сбор инвентаря";
-			case INV_PASTE -> "WALL HIT  /  Вставка инвентаря";
+			case MACRO -> "WALL HIT  /  Макросы";
 		};
 		g.drawString(this.font, title, winX + 18, winY + 13, 0xFFE8F0F8, false);
 
@@ -405,13 +473,18 @@ public class WallHitScreen extends Screen {
 		drawSmoothRoundedBorder(g, scale, sbX, sbY, sbW, sbH, 12, sbFocused ? 0x88E0F2FF : 0x3EFFFFFF);
 
 		if (this.searchQuery.isEmpty() && !sbFocused) {
-			g.drawString(this.font, "Поиск...", sbX + 10, sbY + 8, 0x88B8C8D8, false);
+			String placeholder = activeSettings == SettingsTab.MACRO
+					? "Параметр хода (напр. 3.0, меч, 0.5)..."
+					: "Поиск...";
+			g.drawString(this.font, placeholder, sbX + 10, sbY + 8, 0x88B8C8D8, false);
 		}
 
 		if (activeSettings == SettingsTab.NONE) {
 			renderMainView(g, scale, mouseX, mouseY);
-		} else if (activeSettings == SettingsTab.INV_SORT || activeSettings == SettingsTab.INV_PASTE) {
-			renderInventorySettingsView(g, scale, mouseX, mouseY, activeSettings == SettingsTab.INV_PASTE);
+		} else if (activeSettings == SettingsTab.INV_SORT) {
+			renderInventorySettingsView(g, scale, mouseX, mouseY);
+		} else if (activeSettings == SettingsTab.MACRO) {
+			renderMacroSettingsView(g, scale, mouseX, mouseY);
 		} else {
 			renderSettingsView(g, scale, mouseX, mouseY);
 		}
@@ -456,19 +529,17 @@ public class WallHitScreen extends Screen {
 		}
 	}
 
-	private void renderInventorySettingsView(GuiGraphics g, float scale, int mouseX, int mouseY, boolean isPaste) {
+	private void renderInventorySettingsView(GuiGraphics g, float scale, int mouseX, int mouseY) {
 		WallHitConfig cfg = WallHitConfig.get();
 		int contentX = winX + 18;
 		int contentW = WIN_W - 36;
 		int topRowY = winY + TITLE_BAR_H + 44;
 
-		// Back button
 		boolean backHover = isInside(mouseX, mouseY, contentX, topRowY, 68, 20);
 		fillSmoothRoundedRect(g, scale, contentX, topRowY, 68, 20, 10, backHover ? 0x38FFFFFF : 0x20FFFFFF);
 		drawSmoothRoundedBorder(g, scale, contentX, topRowY, 68, 20, 10, backHover ? 0x8EFFFFFF : 0x48FFFFFF);
 		g.drawString(this.font, "← Назад", contentX + 11, topRowY + 6, 0xFFEAF2FA, false);
 
-		// "+ Добавить" glass button
 		int plusW = 92;
 		int plusX = contentX + contentW - plusW;
 		boolean plusHover = isInside(mouseX, mouseY, plusX, topRowY, plusW, 20);
@@ -477,23 +548,8 @@ public class WallHitScreen extends Screen {
 		g.drawString(this.font, "+ Добавить", plusX + 16, topRowY + 6, 0xFFFFFFFF, false);
 
 		int listY = topRowY + 28;
-
-		// Toggle for Survival mode in Paste Inventory
-		if (isPaste) {
-			int toggleH = 30;
-			boolean th = isInside(mouseX, mouseY, contentX, listY, contentW, toggleH);
-			boolean on = cfg.pasteAllowSurvival;
-			fillSmoothRoundedRect(g, scale, contentX, listY, contentW, toggleH, 10,
-					on ? (th ? 0x38D8ECFA : 0x2AC4DCEB) : (th ? 0x26FFFFFF : 0x16FFFFFF));
-			drawSmoothRoundedBorder(g, scale, contentX, listY, contentW, toggleH, 10,
-					on ? 0x78E0F2FF : 0x3CFFFFFF);
-			g.drawString(this.font, "Разрешить в выживании", contentX + 12, listY + 11, 0xFFF4F8FC, false);
-			drawGlassToggle(g, scale, contentX + contentW - 44, listY + 6, 34, 18, on, th);
-			listY += toggleH + 8;
-		}
-
-		List<WallHitConfig.SavedInventory> list = isPaste ? cfg.pasteInventories : cfg.sortInventories;
-		int selectedIdx = isPaste ? cfg.selectedPasteIndex : cfg.selectedSortIndex;
+		List<WallHitConfig.SavedInventory> list = cfg.sortInventories;
+		int selectedIdx = cfg.selectedSortIndex;
 
 		if (list.isEmpty()) {
 			String msg = "Нажмите «+ Добавить», чтобы сохранить текущий инвентарь";
@@ -502,12 +558,11 @@ public class WallHitScreen extends Screen {
 			return;
 		}
 
-		int maxVisible = isPaste ? 2 : 3;
 		int rowH = 44;
 		int gap = 7;
 
 		int drawn = 0;
-		for (int i = kitScrollOffset; i < list.size() && drawn < maxVisible; i++) {
+		for (int i = listScrollOffset; i < list.size() && drawn < 3; i++) {
 			WallHitConfig.SavedInventory preset = list.get(i);
 			if (!matchesSearch(preset.name)) {
 				continue;
@@ -526,11 +581,9 @@ public class WallHitScreen extends Screen {
 			fillSmoothRoundedRect(g, scale, contentX, ry, contentW, rowH, 11, bg);
 			drawSmoothRoundedBorder(g, scale, contentX, ry, contentW, rowH, 11, border);
 
-			// Preset title + count
 			String label = preset.name + " (" + preset.slots.size() + ")";
 			g.drawString(this.font, label, contentX + 11, ry + 7, 0xFFFFFFFF, false);
 
-			// Render actual Minecraft item icons preview!
 			List<ItemStack> previews = InventoryKitManager.getPreviewStacks(preset, 16);
 			int itemX = contentX + 11;
 			int itemY = ry + 21;
@@ -542,13 +595,85 @@ public class WallHitScreen extends Screen {
 				g.renderItem(previews.get(p), ix, itemY);
 			}
 
-			// Delete "×" glass button
 			int delX = contentX + contentW - 26;
 			int delY = ry + (rowH - 18) / 2;
 			boolean delHover = isInside(mouseX, mouseY, delX, delY, 18, 18);
 			fillSmoothRoundedRect(g, scale, delX, delY, 18, 18, 9, delHover ? 0x55FF6B6B : 0x22FFFFFF);
 			drawSmoothRoundedBorder(g, scale, delX, delY, 18, 18, 9, delHover ? 0xAAFF9999 : 0x44FFFFFF);
 			g.drawString(this.font, "×", delX + 6, delY + 5, 0xFFFFFFFF, false);
+
+			drawn++;
+		}
+	}
+
+	private void renderMacroSettingsView(GuiGraphics g, float scale, int mouseX, int mouseY) {
+		WallHitConfig cfg = WallHitConfig.get();
+		int contentX = winX + 18;
+		int contentW = WIN_W - 36;
+		int topRowY = winY + TITLE_BAR_H + 44;
+
+		// Back button
+		boolean backHover = isInside(mouseX, mouseY, contentX, topRowY, 68, 20);
+		fillSmoothRoundedRect(g, scale, contentX, topRowY, 68, 20, 10, backHover ? 0x38FFFFFF : 0x20FFFFFF);
+		drawSmoothRoundedBorder(g, scale, contentX, topRowY, 68, 20, 10, backHover ? 0x8EFFFFFF : 0x48FFFFFF);
+		g.drawString(this.font, "← Назад", contentX + 11, topRowY + 6, 0xFFEAF2FA, false);
+
+		g.drawString(this.font, "Добавить ход макроса:", contentX + 78, topRowY + 6, 0xFFB8C8D8, false);
+
+		// Clear all button
+		int clearW = 76;
+		int clearX = contentX + contentW - clearW;
+		boolean clearHover = isInside(mouseX, mouseY, clearX, topRowY, clearW, 20);
+		fillSmoothRoundedRect(g, scale, clearX, topRowY, clearW, 20, 10, clearHover ? 0x48FF6B6B : 0x22FFFFFF);
+		drawSmoothRoundedBorder(g, scale, clearX, topRowY, clearW, 20, 10, clearHover ? 0xAAFF9999 : 0x44FFFFFF);
+		g.drawString(this.font, "Очистить", clearX + 14, topRowY + 6, 0xFFFFFFFF, false);
+
+		// 5 Macro step add buttons
+		int btnY = topRowY + 26;
+		int btnH = 22;
+		int gap = 5;
+		String[] labels = {"+ Удар", "+ Юз", "+ Дист.", "+ В руку", "+ Пауза"};
+		int btnW = (contentW - gap * (labels.length - 1)) / labels.length;
+
+		for (int i = 0; i < labels.length; i++) {
+			int bx = contentX + i * (btnW + gap);
+			boolean bh = isInside(mouseX, mouseY, bx, btnY, btnW, btnH);
+			fillSmoothRoundedRect(g, scale, bx, btnY, btnW, btnH, 9, bh ? 0x44D8ECFA : 0x26C4DCEB);
+			drawSmoothRoundedBorder(g, scale, bx, btnY, btnW, btnH, 9, bh ? 0xA8FFFFFF : 0x62E0F2FF);
+			int lw = this.font.width(labels[i]);
+			g.drawString(this.font, labels[i], bx + (btnW - lw) / 2, btnY + 7, 0xFFFFFFFF, false);
+		}
+
+		// Step list
+		int listY = btnY + btnH + 8;
+		List<WallHitConfig.MacroStep> steps = cfg.macroSteps;
+		if (steps.isEmpty()) {
+			String msg = "Введите параметр сверху (если нужен) и нажмите кнопку хода";
+			int mw = this.font.width(msg);
+			g.drawString(this.font, msg, winX + (WIN_W - mw) / 2, listY + 38, 0x99B8C8D8, false);
+			return;
+		}
+
+		int rowH = 26;
+		int rowGap = 5;
+		int drawn = 0;
+		for (int i = listScrollOffset; i < steps.size() && drawn < 4; i++) {
+			WallHitConfig.MacroStep step = steps.get(i);
+			int ry = listY + drawn * (rowH + rowGap);
+			boolean hovered = isInside(mouseX, mouseY, contentX, ry, contentW, rowH);
+
+			fillSmoothRoundedRect(g, scale, contentX, ry, contentW, rowH, 9, hovered ? 0x28FFFFFF : 0x18FFFFFF);
+			drawSmoothRoundedBorder(g, scale, contentX, ry, contentW, rowH, 9, hovered ? 0x62FFFFFF : 0x38FFFFFF);
+
+			String text = (i + 1) + ". " + MacroRunner.formatStepLabel(step);
+			g.drawString(this.font, text, contentX + 10, ry + 9, 0xFFF0F6FC, false);
+
+			int delX = contentX + contentW - 24;
+			int delY = ry + (rowH - 16) / 2;
+			boolean delHover = isInside(mouseX, mouseY, delX, delY, 16, 16);
+			fillSmoothRoundedRect(g, scale, delX, delY, 16, 16, 8, delHover ? 0x55FF6B6B : 0x22FFFFFF);
+			drawSmoothRoundedBorder(g, scale, delX, delY, 16, 16, 8, delHover ? 0xAAFF9999 : 0x44FFFFFF);
+			g.drawString(this.font, "×", delX + 5, delY + 4, 0xFFFFFFFF, false);
 
 			drawn++;
 		}
