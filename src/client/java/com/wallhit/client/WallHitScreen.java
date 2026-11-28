@@ -130,7 +130,6 @@ public class WallHitScreen extends Screen {
 		int my = (int) event.y();
 		int button = event.button();
 
-		// Top-right close circle button
 		int closeX = winX + WIN_W - 26;
 		int closeY = winY + 11;
 		if (button == 0 && isInside(mx, my, closeX, closeY, 12, 12)) {
@@ -138,7 +137,6 @@ public class WallHitScreen extends Screen {
 			return true;
 		}
 
-		// Back pill button in settings view
 		if (activeSettings != SettingsTab.NONE) {
 			int backX = winX + 18;
 			int backY = winY + TITLE_BAR_H + 12;
@@ -147,7 +145,6 @@ public class WallHitScreen extends Screen {
 				rebuildItems();
 				return true;
 			}
-			// Right-click anywhere in settings returns to main menu
 			if (button == 1 && isInside(mx, my, winX, winY, WIN_W, WIN_H)) {
 				activeSettings = SettingsTab.NONE;
 				rebuildItems();
@@ -164,7 +161,6 @@ public class WallHitScreen extends Screen {
 			return super.mouseClicked(event, doubleClick);
 		}
 
-		// Main view: LMB toggles feature, RMB opens its settings
 		for (FeatureCard card : featureCards) {
 			if (isInside(mx, my, card.x, card.y, card.w, card.h)) {
 				if (button == 0) {
@@ -183,27 +179,30 @@ public class WallHitScreen extends Screen {
 
 	@Override
 	public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+		float scale = this.minecraft != null ? Math.max(1.0f, (float) this.minecraft.getWindow().getGuiScale()) : 1.0f;
+
 		// Soft dark backdrop
 		g.fill(0, 0, this.width, this.height, 0x55080A0E);
 
-		// Soft ambient glass shadows
-		fillRoundedRect(g, winX - 6, winY - 3, WIN_W + 12, WIN_H + 12, RADIUS + 5, 0x26000000);
-		fillRoundedRect(g, winX - 3, winY - 1, WIN_W + 6, WIN_H + 6, RADIUS + 2, 0x30000000);
+		// Multi-layer smooth soft shadow at native screen resolution
+		fillSmoothRoundedRect(g, scale, winX - 7, winY - 3, WIN_W + 14, WIN_H + 14, RADIUS + 6, 0x16000000);
+		fillSmoothRoundedRect(g, scale, winX - 4, winY - 2, WIN_W + 8, WIN_H + 8, RADIUS + 3, 0x20000000);
+		fillSmoothRoundedRect(g, scale, winX - 2, winY - 1, WIN_W + 4, WIN_H + 4, RADIUS + 1, 0x2A000000);
 
-		// Main smoked liquid-glass window body
-		fillRoundedRect(g, winX, winY, WIN_W, WIN_H, RADIUS, 0x7A161A20);
+		// Main smoked liquid-glass window body (native-pixel anti-aliased)
+		fillSmoothRoundedRect(g, scale, winX, winY, WIN_W, WIN_H, RADIUS, 0x7A161A20);
 
-		// Subtle cool silver-ice diagonal ambient glow in bottom-right (like reference image)
-		fillRoundedRect(g, winX + WIN_W / 2 - 10, winY + WIN_H / 2 - 10, WIN_W / 2 + 6, WIN_H / 2 + 6, RADIUS - 2, 0x1CC8DCE8);
-		fillRoundedRect(g, winX + WIN_W - 110, winY + WIN_H - 90, 106, 86, RADIUS - 2, 0x1AD8ECF8);
+		// Smooth cool silver-ice glow in bottom-right
+		fillSmoothRoundedRect(g, scale, winX + WIN_W / 2 - 10, winY + WIN_H / 2 - 10, WIN_W / 2 + 6, WIN_H / 2 + 6, RADIUS - 2, 0x18C8DCE8);
+		fillSmoothRoundedRect(g, scale, winX + WIN_W - 110, winY + WIN_H - 90, 106, 86, RADIUS - 2, 0x16D8ECF8);
 
-		// Top glass titlebar tint & divider
-		fillRoundedRect(g, winX + 1, winY + 1, WIN_W - 2, TITLE_BAR_H, RADIUS - 1, 0x18FFFFFF);
+		// Top glass titlebar tint & hairline divider
+		fillSmoothRoundedRect(g, scale, winX + 1, winY + 1, WIN_W - 2, TITLE_BAR_H, RADIUS - 1, 0x18FFFFFF);
 		g.fill(winX + 1, winY + TITLE_BAR_H, winX + WIN_W - 1, winY + TITLE_BAR_H + 1, 0x38FFFFFF);
 
-		// Outer & inner glass specular rim
-		drawRoundedBorder(g, winX, winY, WIN_W, WIN_H, RADIUS, 0x5EFFFFFF);
-		drawRoundedBorder(g, winX + 1, winY + 1, WIN_W - 2, WIN_H - 2, RADIUS - 1, 0x1EFFFFFF);
+		// Crisp anti-aliased outer & inner glass specular rims
+		drawSmoothRoundedBorder(g, scale, winX, winY, WIN_W, WIN_H, RADIUS, 1.0f, 0x66FFFFFF);
+		drawSmoothRoundedBorder(g, scale, winX + 1, winY + 1, WIN_W - 2, WIN_H - 2, RADIUS - 1, 1.0f, 0x20FFFFFF);
 
 		// Titlebar text
 		String title = switch (activeSettings) {
@@ -213,28 +212,28 @@ public class WallHitScreen extends Screen {
 		};
 		g.drawString(this.font, title, winX + 18, winY + 13, 0xFFE8F0F8, false);
 
-		// Three macOS-style frosted glass window dots (top-right, like reference image)
+		// Three ultra-smooth circular frosted glass window dots
 		int dotY = winY + 11;
 		for (int i = 0; i < 3; i++) {
 			int dotX = winX + WIN_W - 58 + i * 16;
 			boolean isClose = (i == 2);
 			boolean hovered = isClose && isInside(mouseX, mouseY, dotX, dotY, 12, 12);
-			fillRoundedRect(g, dotX, dotY, 12, 12, 6, hovered ? 0x55FFFFFF : 0x26FFFFFF);
-			drawRoundedBorder(g, dotX, dotY, 12, 12, 6, hovered ? 0xAAFFFFFF : 0x48FFFFFF);
+			fillSmoothRoundedRect(g, scale, dotX, dotY, 12, 12, 6, hovered ? 0x55FFFFFF : 0x26FFFFFF);
+			drawSmoothRoundedBorder(g, scale, dotX, dotY, 12, 12, 6, 1.0f, hovered ? 0xB8FFFFFF : 0x4EFFFFFF);
 		}
 
-		// Decorative signal bars in bottom-left (like reference image)
+		// Decorative signal bars in bottom-left
 		int barBaseX = winX + 18;
 		int barBaseY = winY + WIN_H - 12;
 		for (int i = 0; i < 4; i++) {
 			int bh = 4 + i * 2;
-			fillRoundedRect(g, barBaseX + i * 5, barBaseY - bh, 3, bh, 1, 0x55DCEAF6);
+			fillSmoothRoundedRect(g, scale, barBaseX + i * 5, barBaseY - bh, 3, bh, 1.5f, 0x55DCEAF6);
 		}
 
 		if (activeSettings == SettingsTab.NONE) {
-			renderMainView(g, mouseX, mouseY);
+			renderMainView(g, scale, mouseX, mouseY);
 		} else {
-			renderSettingsView(g, mouseX, mouseY);
+			renderSettingsView(g, scale, mouseX, mouseY);
 		}
 
 		// Footer hint
@@ -247,7 +246,7 @@ public class WallHitScreen extends Screen {
 		super.render(g, mouseX, mouseY, partialTick);
 	}
 
-	private void renderMainView(GuiGraphics g, int mouseX, int mouseY) {
+	private void renderMainView(GuiGraphics g, float scale, int mouseX, int mouseY) {
 		for (FeatureCard card : featureCards) {
 			boolean hovered = isInside(mouseX, mouseY, card.x, card.y, card.w, card.h);
 			boolean on = card.state.getAsBoolean();
@@ -256,29 +255,26 @@ public class WallHitScreen extends Screen {
 					? (hovered ? 0x36D8ECFA : 0x28C4DCEB)
 					: (hovered ? 0x26FFFFFF : 0x16FFFFFF);
 			int border = on
-					? (hovered ? 0x99FFFFFF : 0x6EE0F2FF)
-					: (hovered ? 0x60FFFFFF : 0x36FFFFFF);
+					? (hovered ? 0xA0FFFFFF : 0x72E0F2FF)
+					: (hovered ? 0x64FFFFFF : 0x38FFFFFF);
 
-			fillRoundedRect(g, card.x, card.y, card.w, card.h, 13, bg);
-			// Top subtle specular highlight
-			fillRoundedRect(g, card.x + 2, card.y + 1, card.w - 4, 14, 10, 0x10FFFFFF);
-			drawRoundedBorder(g, card.x, card.y, card.w, card.h, 13, border);
+			fillSmoothRoundedRect(g, scale, card.x, card.y, card.w, card.h, 13, bg);
+			fillSmoothRoundedRect(g, scale, card.x + 2, card.y + 1, card.w - 4, 14, 10, 0x10FFFFFF);
+			drawSmoothRoundedBorder(g, scale, card.x, card.y, card.w, card.h, 13, 1.0f, border);
 
 			g.drawString(this.font, card.title, card.x + 14, card.y + 14, 0xFFF4F8FC, false);
 			g.drawString(this.font, card.subtitle, card.x + 14, card.y + 30, 0xFFA2B2C2, false);
 
-			// Liquid-glass pill toggle switch (matching bottom-left of reference image)
-			drawGlassToggle(g, card.x + card.w - 56, card.y + (card.h - 22) / 2, 42, 22, on, hovered);
+			drawGlassToggle(g, scale, card.x + card.w - 56, card.y + (card.h - 22) / 2, 42, 22, on, hovered);
 		}
 	}
 
-	private void renderSettingsView(GuiGraphics g, int mouseX, int mouseY) {
-		// Glass "← Назад" pill button
+	private void renderSettingsView(GuiGraphics g, float scale, int mouseX, int mouseY) {
 		int backX = winX + 18;
 		int backY = winY + TITLE_BAR_H + 12;
 		boolean backHover = isInside(mouseX, mouseY, backX, backY, 68, 20);
-		fillRoundedRect(g, backX, backY, 68, 20, 10, backHover ? 0x38FFFFFF : 0x20FFFFFF);
-		drawRoundedBorder(g, backX, backY, 68, 20, 10, backHover ? 0x88FFFFFF : 0x45FFFFFF);
+		fillSmoothRoundedRect(g, scale, backX, backY, 68, 20, 10, backHover ? 0x38FFFFFF : 0x20FFFFFF);
+		drawSmoothRoundedBorder(g, scale, backX, backY, 68, 20, 10, 1.0f, backHover ? 0x90FFFFFF : 0x4AFFFFFF);
 		g.drawString(this.font, "← Назад", backX + 11, backY + 6, 0xFFEAF2FA, false);
 
 		String secLabel = activeSettings == SettingsTab.WALL_SEE
@@ -294,75 +290,166 @@ public class WallHitScreen extends Screen {
 					? (hovered ? 0x3CD8ECFA : 0x2EC4DCEB)
 					: (hovered ? 0x26FFFFFF : 0x15FFFFFF);
 			int border = on
-					? (hovered ? 0x9EFFFFFF : 0x70E0F2FF)
-					: (hovered ? 0x58FFFFFF : 0x32FFFFFF);
+					? (hovered ? 0xA4FFFFFF : 0x74E0F2FF)
+					: (hovered ? 0x5CFFFFFF : 0x36FFFFFF);
 
-			fillRoundedRect(g, opt.x, opt.y, opt.w, opt.h, 11, bg);
-			drawRoundedBorder(g, opt.x, opt.y, opt.w, opt.h, 11, border);
+			fillSmoothRoundedRect(g, scale, opt.x, opt.y, opt.w, opt.h, 11, bg);
+			drawSmoothRoundedBorder(g, scale, opt.x, opt.y, opt.w, opt.h, 11, 1.0f, border);
 
 			if (opt.subtitle != null) {
 				g.drawString(this.font, opt.title, opt.x + 12, opt.y + 8, 0xFFF4F8FC, false);
 				g.drawString(this.font, opt.subtitle, opt.x + 12, opt.y + 21, 0xFF9EB0C0, false);
-				drawGlassToggle(g, opt.x + opt.w - 46, opt.y + (opt.h - 18) / 2, 34, 18, on, hovered);
+				drawGlassToggle(g, scale, opt.x + opt.w - 46, opt.y + (opt.h - 18) / 2, 34, 18, on, hovered);
 			} else {
-				// Chip style for entity selector
 				int dotX = opt.x + 10;
 				int dotY = opt.y + (opt.h - 8) / 2;
-				fillRoundedRect(g, dotX, dotY, 8, 8, 4, on ? 0xDDE8F6FF : 0x33FFFFFF);
-				drawRoundedBorder(g, dotX, dotY, 8, 8, 4, on ? 0xFFFFFFFF : 0x55FFFFFF);
+				fillSmoothRoundedRect(g, scale, dotX, dotY, 8, 8, 4, on ? 0xDDE8F6FF : 0x33FFFFFF);
+				drawSmoothRoundedBorder(g, scale, dotX, dotY, 8, 8, 4, 1.0f, on ? 0xFFFFFFFF : 0x55FFFFFF);
 				g.drawString(this.font, opt.title, opt.x + 24, opt.y + (opt.h - 8) / 2, on ? 0xFFFFFFFF : 0xFFAAB8C8, false);
 			}
 		}
 	}
 
-	private static void drawGlassToggle(GuiGraphics g, int x, int y, int w, int h, boolean on, boolean hovered) {
-		int r = h / 2;
+	private static void drawGlassToggle(GuiGraphics g, float scale, int x, int y, int w, int h, boolean on, boolean hovered) {
+		float r = h / 2.0f;
 		int trackBg = on ? 0x48D0E8F8 : 0x2610141A;
-		int trackBorder = on ? 0x88E8F6FF : (hovered ? 0x66FFFFFF : 0x44FFFFFF);
+		int trackBorder = on ? 0x8CE8F6FF : (hovered ? 0x6CFFFFFF : 0x48FFFFFF);
 
-		fillRoundedRect(g, x, y, w, h, r, trackBg);
-		drawRoundedBorder(g, x, y, w, h, r, trackBorder);
+		fillSmoothRoundedRect(g, scale, x, y, w, h, r, trackBg);
+		drawSmoothRoundedBorder(g, scale, x, y, w, h, r, 1.0f, trackBorder);
 
 		int orb = h - 4;
 		int orbX = on ? (x + w - orb - 2) : (x + 2);
 		int orbY = y + 2;
-		fillRoundedRect(g, orbX, orbY, orb, orb, orb / 2, on ? 0xCCEDF7FF : 0x66C8D4E0);
-		drawRoundedBorder(g, orbX, orbY, orb, orb, orb / 2, on ? 0xFFFFFFFF : 0x88FFFFFF);
+		fillSmoothRoundedRect(g, scale, orbX, orbY, orb, orb, orb / 2.0f, on ? 0xCCEDF7FF : 0x66C8D4E0);
+		drawSmoothRoundedBorder(g, scale, orbX, orbY, orb, orb, orb / 2.0f, 1.0f, on ? 0xFFFFFFFF : 0x8CFFFFFF);
 	}
 
 	private static boolean isInside(int mx, int my, int x, int y, int w, int h) {
 		return mx >= x && mx <= x + w && my >= y && my <= y + h;
 	}
 
-	private static void fillRoundedRect(GuiGraphics g, int x, int y, int w, int h, int radius, int color) {
-		int r = Math.min(radius, Math.min(w / 2, h / 2));
-		if (r <= 0) {
-			g.fill(x, y, x + w, y + h, color);
+	/**
+	 * Renders a razor-sharp, anti-aliased rounded rectangle at native physical screen pixels
+	 * using exact Signed Distance Field (SDF) coverage on all four corners.
+	 */
+	private static void fillSmoothRoundedRect(GuiGraphics g, float scale, int x, int y, int w, int h, float radius, int color) {
+		int baseAlpha = (color >>> 24) & 0xFF;
+		if (baseAlpha == 0) {
 			return;
 		}
-		g.fill(x, y + r, x + w, y + h - r, color);
-		for (int i = 0; i < r; i++) {
-			double dy = r - i - 0.5;
-			int dx = (int) Math.round(r - Math.sqrt(Math.max(0.0, r * r - dy * dy)));
-			g.fill(x + dx, y + i, x + w - dx, y + i + 1, color);
-			g.fill(x + dx, y + h - 1 - i, x + w - dx, y + h - i, color);
+		int rgb = color & 0x00FFFFFF;
+
+		int px = Math.round(x * scale);
+		int py = Math.round(y * scale);
+		int pw = Math.round(w * scale);
+		int ph = Math.round(h * scale);
+		float pr = Math.min(radius * scale, Math.min(pw / 2.0f, ph / 2.0f));
+		int rCeil = (int) Math.ceil(pr);
+
+		g.pose().pushMatrix();
+		g.pose().scale(1.0f / scale, 1.0f / scale);
+
+		// Center horizontal body (full width)
+		if (ph > rCeil * 2) {
+			g.fill(px, py + rCeil, px + pw, py + ph - rCeil, color);
 		}
+		// Top & bottom center strips between corners
+		if (pw > rCeil * 2) {
+			g.fill(px + rCeil, py, px + pw - rCeil, py + rCeil, color);
+			g.fill(px + rCeil, py + ph - rCeil, px + pw - rCeil, py + ph, color);
+		}
+
+		// Anti-aliased 4 corners (1x1 native physical pixels with SDF alpha)
+		for (int iy = 0; iy < rCeil; iy++) {
+			double dy = pr - (iy + 0.5);
+			for (int ix = 0; ix < rCeil; ix++) {
+				double dx = pr - (ix + 0.5);
+				double dist = Math.hypot(dx, dy);
+				double cov = clamp01(pr - dist + 0.5);
+				if (cov <= 0.0) {
+					continue;
+				}
+				int a = (int) Math.round(baseAlpha * cov);
+				if (a <= 0) {
+					continue;
+				}
+				int c = (a << 24) | rgb;
+				// Top-left
+				g.fill(px + ix, py + iy, px + ix + 1, py + iy + 1, c);
+				// Top-right
+				g.fill(px + pw - 1 - ix, py + iy, px + pw - ix, py + iy + 1, c);
+				// Bottom-left
+				g.fill(px + ix, py + ph - 1 - iy, px + ix + 1, py + ph - iy, c);
+				// Bottom-right
+				g.fill(px + pw - 1 - ix, py + ph - 1 - iy, px + pw - ix, py + ph - iy, c);
+			}
+		}
+
+		g.pose().popMatrix();
 	}
 
-	private static void drawRoundedBorder(GuiGraphics g, int x, int y, int w, int h, int radius, int color) {
-		int r = Math.min(radius, Math.min(w / 2, h / 2));
-		g.fill(x + r, y, x + w - r, y + 1, color);
-		g.fill(x + r, y + h - 1, x + w - r, y + h, color);
-		g.fill(x, y + r, x + 1, y + h - r, color);
-		g.fill(x + w - 1, y + r, x + w, y + h - r, color);
-		for (int i = 0; i < r; i++) {
-			double dy = r - i - 0.5;
-			int dx = (int) Math.round(r - Math.sqrt(Math.max(0.0, r * r - dy * dy)));
-			g.fill(x + dx, y + i, x + dx + 1, y + i + 1, color);
-			g.fill(x + w - dx - 1, y + i, x + w - dx, y + i + 1, color);
-			g.fill(x + dx, y + h - 1 - i, x + dx + 1, y + h - i, color);
-			g.fill(x + w - dx - 1, y + h - 1 - i, x + w - dx, y + h - i, color);
+	/**
+	 * Renders a silky-smooth anti-aliased rounded border at native physical screen pixels.
+	 */
+	private static void drawSmoothRoundedBorder(GuiGraphics g, float scale, int x, int y, int w, int h, float radius, float thicknessPx, int color) {
+		int baseAlpha = (color >>> 24) & 0xFF;
+		if (baseAlpha == 0) {
+			return;
 		}
+		int rgb = color & 0x00FFFFFF;
+
+		int px = Math.round(x * scale);
+		int py = Math.round(y * scale);
+		int pw = Math.round(w * scale);
+		int ph = Math.round(h * scale);
+		float pr = Math.min(radius * scale, Math.min(pw / 2.0f, ph / 2.0f));
+		int rCeil = (int) Math.ceil(pr);
+		int t = Math.max(1, Math.round(thicknessPx * Math.max(1.0f, scale * 0.5f)));
+
+		g.pose().pushMatrix();
+		g.pose().scale(1.0f / scale, 1.0f / scale);
+
+		// Straight edges
+		if (pw > rCeil * 2) {
+			g.fill(px + rCeil, py, px + pw - rCeil, py + t, color);
+			g.fill(px + rCeil, py + ph - t, px + pw - rCeil, py + ph, color);
+		}
+		if (ph > rCeil * 2) {
+			g.fill(px, py + rCeil, px + t, py + ph - rCeil, color);
+			g.fill(px + pw - t, py + rCeil, px + pw, py + ph - rCeil, color);
+		}
+
+		// Anti-aliased corner arcs
+		double ringCenter = pr - t * 0.5;
+		double halfThick = t * 0.5;
+		for (int iy = 0; iy < rCeil; iy++) {
+			double dy = pr - (iy + 0.5);
+			for (int ix = 0; ix < rCeil; ix++) {
+				double dx = pr - (ix + 0.5);
+				double dist = Math.hypot(dx, dy);
+				double edgeDist = Math.abs(dist - ringCenter) - halfThick;
+				double cov = clamp01(0.5 - edgeDist);
+				if (cov <= 0.0) {
+					continue;
+				}
+				int a = (int) Math.round(baseAlpha * cov);
+				if (a <= 0) {
+					continue;
+				}
+				int c = (a << 24) | rgb;
+				g.fill(px + ix, py + iy, px + ix + 1, py + iy + 1, c);
+				g.fill(px + pw - 1 - ix, py + iy, px + pw - ix, py + iy + 1, c);
+				g.fill(px + ix, py + ph - 1 - iy, px + ix + 1, py + ph - iy, c);
+				g.fill(px + pw - 1 - ix, py + ph - 1 - iy, px + pw - ix, py + ph - iy, c);
+			}
+		}
+
+		g.pose().popMatrix();
+	}
+
+	private static double clamp01(double v) {
+		return v < 0.0 ? 0.0 : (v > 1.0 ? 1.0 : v);
 	}
 
 	private record FeatureCard(
