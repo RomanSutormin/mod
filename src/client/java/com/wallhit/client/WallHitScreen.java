@@ -22,6 +22,7 @@ public class WallHitScreen extends Screen {
 		NONE,
 		WALL_HIT,
 		WALL_SEE,
+		HITBOX,
 		INV_SORT,
 		MACRO
 	}
@@ -78,6 +79,12 @@ public class WallHitScreen extends Screen {
 			}
 		}
 		return false;
+	}
+
+	private static void adjustHitboxExpansion(WallHitConfig cfg, float delta) {
+		float updated = Math.max(0.1F, Math.min(2.0F, cfg.hitboxExpansion + delta));
+		cfg.hitboxExpansion = Math.round(updated * 10.0F) / 10.0F;
+		cfg.save();
 	}
 
 	private void rebuildItems() {
@@ -144,6 +151,10 @@ public class WallHitScreen extends Screen {
 							"silent aim сайлент аим скрытое наведение", () -> cfg.silentAimEnabled,
 							() -> { cfg.silentAimEnabled = !cfg.silentAimEnabled; cfg.save(); },
 							true, SettingsTab.NONE),
+					new FeatureDef("Увеличить хитбокс", "Больше область попадания",
+							"hitbox хитбокс увеличить размер попадания", () -> cfg.hitboxEnabled,
+							() -> { cfg.hitboxEnabled = !cfg.hitboxEnabled; cfg.save(); },
+							true, SettingsTab.HITBOX),
 					new FeatureDef("Сбор инвентаря", sortSub,
 							"сбор инвентаря разложить сортировка kit",
 							() -> !cfg.sortInventories.isEmpty(),
@@ -205,6 +216,16 @@ public class WallHitScreen extends Screen {
 							cfg.save();
 						}
 				));
+			}
+		} else if (activeSettings == SettingsTab.HITBOX) {
+			if (matchesSearch("размер хитбокса", "hitbox", "размер", "попадания")) {
+				int y = contentY + 36;
+				int gap = 10;
+				int buttonW = (contentW - gap) / 2;
+				currentOptions.add(new OptionItem(contentX, y, buttonW, 38, "−  Меньше", null,
+						() -> false, () -> adjustHitboxExpansion(cfg, -0.1F)));
+				currentOptions.add(new OptionItem(contentX + buttonW + gap, y, buttonW, 38, "+  Больше", null,
+						() -> false, () -> adjustHitboxExpansion(cfg, 0.1F)));
 			}
 		} else if (activeSettings == SettingsTab.WALL_SEE) {
 			int optY = contentY + 26;
@@ -484,6 +505,7 @@ public class WallHitScreen extends Screen {
 			case NONE -> "WALL HIT";
 			case WALL_HIT -> "WALL HIT  /  Удар сквозь стены";
 			case WALL_SEE -> "WALL HIT  /  Видеть сквозь стены";
+			case HITBOX -> "WALL HIT  /  Хитбокс";
 			case INV_SORT -> "WALL HIT  /  Сбор инвентаря";
 			case MACRO -> "WALL HIT  /  Макросы";
 		};
@@ -712,9 +734,11 @@ public class WallHitScreen extends Screen {
 		drawSmoothRoundedBorder(g, scale, backX, backY, 68, 20, 10, backHover ? 0x8EFFFFFF : 0x48FFFFFF);
 		g.drawString(this.font, "← Назад", backX + 11, backY + 6, 0xFFEAF2FA, false);
 
-		String secLabel = activeSettings == SettingsTab.WALL_SEE
-				? "Выберите сущностей для подсветки:"
-				: "Параметры удара сквозь стены:";
+		String secLabel = switch (activeSettings) {
+			case WALL_SEE -> "Выберите сущностей для подсветки:";
+			case HITBOX -> "Прибавка: " + String.format(Locale.ROOT, "%.1f блока", WallHitConfig.get().hitboxExpansion);
+			default -> "Параметры удара сквозь стены:";
+		};
 		g.drawString(this.font, secLabel, backX + 78, backY + 6, 0xFFB8C8D8, false);
 
 		if (currentOptions.isEmpty()) {

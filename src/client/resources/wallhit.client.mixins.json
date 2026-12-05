@@ -3,6 +3,7 @@
 	"package": "com.wallhit.mixin.client",
 	"compatibilityLevel": "JAVA_21",
 	"client": [
+		"EntityMixin",
 		"GameRendererMixin",
 		"LivingEntityMixin",
 		"MinecraftMixin"
