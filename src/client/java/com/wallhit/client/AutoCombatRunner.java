@@ -4,6 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.EntityHitResult;
 
@@ -27,6 +28,9 @@ public final class AutoCombatRunner {
 			return;
 		}
 
+		if (cfg.silentAimEnabled && target instanceof LivingEntity livingTarget) {
+			SilentAimRunner.aimAt(client, livingTarget);
+		}
 		client.gameMode.attack(player, target);
 		player.swing(InteractionHand.MAIN_HAND);
 		player.resetAttackStrengthTicker();

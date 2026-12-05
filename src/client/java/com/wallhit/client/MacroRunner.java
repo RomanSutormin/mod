@@ -5,6 +5,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -62,6 +63,9 @@ public class MacroRunner {
 			case TYPE_ATTACK -> {
 				Entity target = AutoCombatRunner.getCurrentTarget(client, player);
 				if (target != null && player.getAttackStrengthScale(0.0F) >= 1.0F) {
+					if (WallHitConfig.get().silentAimEnabled && target instanceof LivingEntity livingTarget) {
+						SilentAimRunner.aimAt(client, livingTarget);
+					}
 					client.gameMode.attack(player, target);
 					player.swing(InteractionHand.MAIN_HAND);
 					player.resetAttackStrengthTicker();

@@ -43,6 +43,7 @@ public class WallHitClientMod implements ClientModInitializer {
 				player.setSprinting(true);
 			}
 
+			SilentAimRunner.tick(client);
 			AutoAimRunner.tick(client);
 			AutoCombatRunner.tick(client);
 			MacroRunner.tick(client);

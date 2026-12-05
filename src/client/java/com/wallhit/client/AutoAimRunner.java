@@ -20,7 +20,7 @@ public final class AutoAimRunner {
 	public static void tick(Minecraft client) {
 		WallHitConfig cfg = WallHitConfig.get();
 		LocalPlayer player = client.player;
-		if (!cfg.autoAimEnabled || player == null || client.level == null || client.screen != null || !player.isAlive()) {
+		if (!cfg.autoAimEnabled || SilentAimRunner.isActive() || player == null || client.level == null || client.screen != null || !player.isAlive()) {
 			return;
 		}
 
