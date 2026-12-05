@@ -136,6 +136,10 @@ public class WallHitScreen extends Screen {
 								MacroRunner.reset();
 								cfg.save();
 							}, true, SettingsTab.MACRO),
+					new FeatureDef("Авто-аим", "Плавно наводит прицел на цель",
+							"auto aim аим наводка прицел", () -> cfg.autoAimEnabled,
+							() -> { cfg.autoAimEnabled = !cfg.autoAimEnabled; cfg.save(); },
+							true, SettingsTab.NONE),
 					new FeatureDef("Сбор инвентаря", sortSub,
 							"сбор инвентаря разложить сортировка kit",
 							() -> !cfg.sortInventories.isEmpty(),
