@@ -9,7 +9,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-/** Smoothly turns the local player's view toward a nearby, visible-to-the-assist target. */
+/** Shared target selection and smooth camera movement for aim assistance. */
 public final class AutoAimRunner {
 	private static final float MAX_AIM_ANGLE = 65.0F;
 	private static final float TURN_SMOOTHING = 0.35F;
@@ -24,29 +24,52 @@ public final class AutoAimRunner {
 			return;
 		}
 
+		LivingEntity target = findTarget(client, player, cfg, MAX_AIM_ANGLE);
+		if (target == null) {
+			return;
+		}
+
+		AimAngles angles = getAimAngles(player, target);
+		float yawDelta = Mth.wrapDegrees(angles.yaw - player.getYRot());
+		float pitchDelta = angles.pitch - player.getXRot();
+		float newYaw = player.getYRot() + yawDelta * TURN_SMOOTHING;
+		float newPitch = Mth.clamp(player.getXRot() + pitchDelta * TURN_SMOOTHING, -90.0F, 90.0F);
+		player.setYRot(newYaw);
+		player.setXRot(newPitch);
+		player.setYHeadRot(newYaw);
+	}
+
+	public static LivingEntity findTarget(Minecraft client, LocalPlayer player, WallHitConfig cfg, float maxAngle) {
+		if (client.level == null || !player.isAlive() || maxAngle <= 0.0F) {
+			return null;
+		}
+
 		double range = Math.max(0.0, player.entityInteractionRange());
 		if (range <= 0.0) {
-			return;
+			return null;
 		}
 
 		AABB searchBox = player.getBoundingBox().inflate(range);
 		LivingEntity bestTarget = null;
-		float bestAngle = MAX_AIM_ANGLE;
+		float bestAngle = maxAngle;
 		double bestDistanceSqr = Double.MAX_VALUE;
 
 		for (LivingEntity target : client.level.getEntitiesOfClass(LivingEntity.class, searchBox, candidate ->
 				isValidTarget(candidate, player, cfg))) {
-			Vec3 targetPoint = target.position().add(0.0, target.getBbHeight() * 0.85, 0.0);
+			if (!cfg.wallHitEnabled && !player.hasLineOfSight(target)) {
+				continue;
+			}
+
+			Vec3 targetPoint = getTargetPoint(target);
 			Vec3 offset = targetPoint.subtract(player.getEyePosition());
 			double distanceSqr = offset.lengthSqr();
 			if (distanceSqr > range * range || distanceSqr < 1.0E-6) {
 				continue;
 			}
 
-			float targetYaw = (float) (Math.toDegrees(Math.atan2(offset.z, offset.x)) - 90.0);
-			float targetPitch = (float) -Math.toDegrees(Math.atan2(offset.y, Math.sqrt(offset.x * offset.x + offset.z * offset.z)));
-			float yawDelta = Mth.wrapDegrees(targetYaw - player.getYRot());
-			float pitchDelta = targetPitch - player.getXRot();
+			AimAngles angles = getAimAngles(player, target);
+			float yawDelta = Mth.wrapDegrees(angles.yaw - player.getYRot());
+			float pitchDelta = angles.pitch - player.getXRot();
 			float angle = Mth.sqrt(yawDelta * yawDelta + pitchDelta * pitchDelta);
 			if (angle <= bestAngle || (Math.abs(angle - bestAngle) < 0.001F && distanceSqr < bestDistanceSqr)) {
 				bestTarget = target;
@@ -54,23 +77,19 @@ public final class AutoAimRunner {
 				bestDistanceSqr = distanceSqr;
 			}
 		}
+		return bestTarget;
+	}
 
-		if (bestTarget == null) {
-			return;
-		}
+	public static Vec3 getTargetPoint(LivingEntity target) {
+		return target.position().add(0.0, target.getBbHeight() * 0.85, 0.0);
+	}
 
-		Vec3 targetPoint = bestTarget.position().add(0.0, bestTarget.getBbHeight() * 0.85, 0.0);
-		Vec3 offset = targetPoint.subtract(player.getEyePosition());
-		float targetYaw = (float) (Math.toDegrees(Math.atan2(offset.z, offset.x)) - 90.0);
-		float targetPitch = (float) -Math.toDegrees(Math.atan2(offset.y, Math.sqrt(offset.x * offset.x + offset.z * offset.z)));
-		float yawDelta = Mth.wrapDegrees(targetYaw - player.getYRot());
-		float pitchDelta = targetPitch - player.getXRot();
-
-		float newYaw = player.getYRot() + yawDelta * TURN_SMOOTHING;
-		float newPitch = Mth.clamp(player.getXRot() + pitchDelta * TURN_SMOOTHING, -90.0F, 90.0F);
-		player.setYRot(newYaw);
-		player.setXRot(newPitch);
-		player.setYHeadRot(newYaw);
+	private static AimAngles getAimAngles(LocalPlayer player, LivingEntity target) {
+		Vec3 offset = getTargetPoint(target).subtract(player.getEyePosition());
+		double horizontalDistance = Math.sqrt(offset.x * offset.x + offset.z * offset.z);
+		float yaw = (float) (Math.toDegrees(Math.atan2(offset.z, offset.x)) - 90.0);
+		float pitch = (float) -Math.toDegrees(Math.atan2(offset.y, horizontalDistance));
+		return new AimAngles(yaw, pitch);
 	}
 
 	private static boolean isValidTarget(Entity candidate, LocalPlayer player, WallHitConfig cfg) {
@@ -81,5 +100,8 @@ public final class AutoAimRunner {
 			return false;
 		}
 		return !cfg.hitOnlySelected || cfg.matchesEntityFilter(candidate);
+	}
+
+	private record AimAngles(float yaw, float pitch) {
 	}
 }

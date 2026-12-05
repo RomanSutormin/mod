@@ -14,7 +14,7 @@ import java.util.function.BooleanSupplier;
 
 public class WallHitScreen extends Screen {
 	private static final int WIN_W = 432;
-	private static final int WIN_H = 370;
+	private static final int WIN_H = 404;
 	private static final int TITLE_BAR_H = 34;
 	private static final int RADIUS = 16;
 
@@ -139,6 +139,10 @@ public class WallHitScreen extends Screen {
 					new FeatureDef("Авто-аим", "Плавно наводит прицел на цель",
 							"auto aim аим наводка прицел", () -> cfg.autoAimEnabled,
 							() -> { cfg.autoAimEnabled = !cfg.autoAimEnabled; cfg.save(); },
+							true, SettingsTab.NONE),
+					new FeatureDef("Сайлент-аим", "Без поворота камеры",
+							"silent aim сайлент аим скрытое наведение", () -> cfg.silentAimEnabled,
+							() -> { cfg.silentAimEnabled = !cfg.silentAimEnabled; cfg.save(); },
 							true, SettingsTab.NONE),
 					new FeatureDef("Сбор инвентаря", sortSub,
 							"сбор инвентаря разложить сортировка kit",
