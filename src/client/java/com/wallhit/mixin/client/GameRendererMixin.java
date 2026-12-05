@@ -1,7 +1,6 @@
 package com.wallhit.mixin.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.wallhit.client.AutoAimRunner;
 import com.wallhit.client.WallHitConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -64,16 +63,6 @@ public class GameRendererMixin {
 			}
 		}
 
-		boolean silentAimRequested = cfg.silentAimEnabled
-				&& player != null
-				&& (this.minecraft.options.keyAttack.isDown() || cfg.autoAttackEnabled || cfg.autoComboEnabled)
-				&& !(cfg.sneakToMine && player.isShiftKeyDown());
-		if (silentAimRequested && this.minecraft.screen == null) {
-			var target = AutoAimRunner.findTarget(this.minecraft, player, cfg, 20.0F);
-			if (target != null) {
-				this.minecraft.hitResult = new EntityHitResult(target, AutoAimRunner.getTargetPoint(target));
-			}
-		}
 	}
 
 	@Inject(method = "bobHurt", at = @At("HEAD"), cancellable = true)

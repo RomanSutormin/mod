@@ -33,6 +33,13 @@ public final class AutoCombatRunner {
 	}
 
 	public static Entity getCurrentTarget(Minecraft client, LocalPlayer player) {
+		WallHitConfig cfg = WallHitConfig.get();
+		if (cfg.silentAimEnabled && !(cfg.sneakToMine && player.isShiftKeyDown())) {
+			Entity silentTarget = AutoAimRunner.findTarget(client, player, cfg, 30.0F);
+			if (silentTarget != null) {
+				return silentTarget;
+			}
+		}
 		if (!(client.hitResult instanceof EntityHitResult hit)) {
 			return null;
 		}
