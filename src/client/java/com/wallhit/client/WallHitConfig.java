@@ -39,6 +39,8 @@ public class WallHitConfig {
 	public boolean fullbrightEnabled = false;
 	public boolean autoSprintEnabled = false;
 	public boolean noHurtCamEnabled = false;
+	public boolean autoAttackEnabled = false;
+	public boolean autoComboEnabled = false;
 
 	public List<SavedInventory> sortInventories = new ArrayList<>();
 	public int selectedSortIndex = 0;

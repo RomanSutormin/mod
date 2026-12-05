@@ -7,7 +7,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.EntityHitResult;
 
 import java.util.List;
 import java.util.Locale;
@@ -29,12 +28,16 @@ public class MacroRunner {
 
 	public static void tick(Minecraft client) {
 		WallHitConfig cfg = WallHitConfig.get();
-		if (!cfg.macroEnabled || cfg.macroSteps == null || cfg.macroSteps.isEmpty()) {
+		if ((!cfg.macroEnabled && !cfg.autoComboEnabled) || cfg.macroSteps == null || cfg.macroSteps.isEmpty()) {
 			reset();
 			return;
 		}
 		LocalPlayer player = client.player;
 		if (player == null || client.level == null || client.gameMode == null || client.screen != null) {
+			return;
+		}
+		if (cfg.autoComboEnabled && AutoCombatRunner.getCurrentTarget(client, player) == null) {
+			reset();
 			return;
 		}
 
@@ -56,11 +59,13 @@ public class MacroRunner {
 
 		switch (step.type) {
 			case TYPE_ATTACK -> {
-				if (client.hitResult instanceof EntityHitResult ehr) {
-					client.gameMode.attack(player, ehr.getEntity());
+				Entity target = AutoCombatRunner.getCurrentTarget(client, player);
+				if (target != null && player.getAttackStrengthScale(0.0F) >= 1.0F) {
+					client.gameMode.attack(player, target);
+					player.swing(InteractionHand.MAIN_HAND);
+					player.resetAttackStrengthTicker();
+					stepIndex = (stepIndex + 1) % steps.size();
 				}
-				player.swing(InteractionHand.MAIN_HAND);
-				stepIndex = (stepIndex + 1) % steps.size();
 			}
 			case TYPE_USE -> {
 				client.gameMode.useItem(player, InteractionHand.MAIN_HAND);

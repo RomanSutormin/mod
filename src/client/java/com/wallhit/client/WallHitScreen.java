@@ -14,7 +14,7 @@ import java.util.function.BooleanSupplier;
 
 public class WallHitScreen extends Screen {
 	private static final int WIN_W = 432;
-	private static final int WIN_H = 312;
+	private static final int WIN_H = 370;
 	private static final int TITLE_BAR_H = 34;
 	private static final int RADIUS = 16;
 
@@ -119,6 +119,23 @@ public class WallHitScreen extends Screen {
 							"no hurt cam тряска урон экран",
 							() -> cfg.noHurtCamEnabled, () -> { cfg.noHurtCamEnabled = !cfg.noHurtCamEnabled; cfg.save(); },
 							true, SettingsTab.NONE),
+					new FeatureDef("Авто-удар", "Удар по цели в прицеле",
+							"auto attack авто удар автоматическая атака",
+							() -> cfg.autoAttackEnabled, () -> { cfg.autoAttackEnabled = !cfg.autoAttackEnabled; cfg.save(); },
+							true, SettingsTab.NONE),
+					new FeatureDef("Авто-комбо", "Повторять комбо по цели",
+							"auto combo комбо автоматическая серия атак",
+							() -> cfg.autoComboEnabled, () -> {
+								cfg.autoComboEnabled = !cfg.autoComboEnabled;
+								if (cfg.autoComboEnabled && cfg.macroSteps.isEmpty()) {
+									cfg.macroSteps.add(new WallHitConfig.MacroStep(MacroRunner.TYPE_ATTACK, ""));
+									cfg.macroSteps.add(new WallHitConfig.MacroStep(MacroRunner.TYPE_DELAY, "0.15"));
+									cfg.macroSteps.add(new WallHitConfig.MacroStep(MacroRunner.TYPE_ATTACK, ""));
+									cfg.macroSteps.add(new WallHitConfig.MacroStep(MacroRunner.TYPE_DELAY, "0.15"));
+								}
+								MacroRunner.reset();
+								cfg.save();
+							}, true, SettingsTab.MACRO),
 					new FeatureDef("Сбор инвентаря", sortSub,
 							"сбор инвентаря разложить сортировка kit",
 							() -> !cfg.sortInventories.isEmpty(),
@@ -135,9 +152,9 @@ public class WallHitScreen extends Screen {
 			);
 
 			int gapX = 10;
-			int gapY = 8;
+			int gapY = 6;
 			int cardW = (contentW - gapX) / 2;
-			int cardH = 44;
+			int cardH = 40;
 
 			int idx = 0;
 			for (FeatureDef def : defs) {
